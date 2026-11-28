@@ -12,14 +12,16 @@ import {
   TextInput,
   Pressable,
   Platform,
+  Dimensions,
 } from 'react-native';
 
 
 import { SafeIcon } from '../../components/SafeIcon';
 import api from '../../src/services/api';
-import { employeeService, userService, companyService, idleTimeConfigService, roleService } from '../../src/services/api';
+import { employeeService, userService, companyService, idleTimeConfigService, roleService, printerService } from '../../src/services/api';
 import { useAuth } from '../../src/contexts/AuthContext';
 import ScreenIdentifier from '../../src/components/ScreenIdentifier';
+import { ScreenHelpButton } from '../../src/components/ScreenHelpButton';
 import { useNavigation } from '@react-navigation/native';
 import { router } from 'expo-router';
 import { getInfinitePayEnabled, setInfinitePayEnabled, getInfinitePayHandle, setInfinitePayHandle } from '../../src/services/infinitePayService';
@@ -137,6 +139,119 @@ export default function AdminConfiguracoesScreen() {
     customers: false,
   });
 
+  // State e Verificações do Card de Saúde do Sistema (Prontidão Operacional)
+  const [systemHealth, setSystemHealth] = useState({
+    loading: true,
+    score: 0,
+    companyOk: false,
+    companyMsg: 'Verificando...',
+    companyDetails: '',
+    certOk: false,
+    certMsg: 'Verificando...',
+    certDetails: '',
+    cscOk: false,
+    cscMsg: 'Verificando...',
+    cscDetails: '',
+    printerOk: false,
+    printerMsg: 'Verificando...',
+    printerDetails: '',
+  });
+
+  const checkSystemHealth = async () => {
+    try {
+      setSystemHealth(prev => ({ ...prev, loading: true }));
+      const [compRes, printRes] = await Promise.allSettled([
+        companyService.get(),
+        printerService.list(),
+      ]);
+
+      const compData = compRes.status === 'fulfilled' ? (compRes.value?.data || {}) : {};
+      const printData = printRes.status === 'fulfilled'
+        ? (Array.isArray(printRes.value?.data) ? printRes.value.data : (Array.isArray(printRes.value?.data?.data) ? printRes.value.data.data : []))
+        : [];
+
+      // 1. Empresa (CNPJ, Razão Social, IE)
+      const rawCnpj = String(compData.cnpj || '').replace(/\D/g, '');
+      const hasCnpj = rawCnpj.length >= 14 && !rawCnpj.startsWith('000000000000');
+      const hasRazao = Boolean(compData.razaoSocial && String(compData.razaoSocial).trim().length > 0);
+      const hasIe = Boolean(compData.inscricaoEstadual && String(compData.inscricaoEstadual).trim().length > 0);
+      const companyOk = hasCnpj && hasRazao;
+      let companyMsg = '';
+      let companyDetails = '';
+      if (companyOk) {
+        companyMsg = hasIe ? 'Identificação fiscal completa (CNPJ + IE)' : 'CNPJ cadastrado (IE pendente)';
+        companyDetails = `${compData.razaoSocial || compData.nomeFantasia || 'Empresa'} • CNPJ: ${compData.cnpj || rawCnpj}`;
+      } else {
+        companyMsg = 'Razão Social ou CNPJ não cadastrados';
+        companyDetails = 'Obrigatório para emissão de NFC-e e comprovantes';
+      }
+
+      // 2. Certificado Digital A1
+      const certInfo = compData.certificadoInfo;
+      let certOk = false;
+      let certMsg = '';
+      let certDetails = '';
+      if (!compData.certificadoPath && !certInfo) {
+        certOk = false;
+        certMsg = 'Certificado A1 (.pfx) não instalado';
+        certDetails = 'Necessário para assinar NFC-e e comunicar com a SEFAZ';
+      } else if (certInfo?.error) {
+        certOk = false;
+        certMsg = 'Erro no Certificado A1';
+        certDetails = String(certInfo.error);
+      } else if (certInfo?.vencido) {
+        certOk = false;
+        certMsg = 'Certificado Digital VENCIDO';
+        certDetails = `Expirou em ${certInfo.validTo ? new Date(certInfo.validTo).toLocaleDateString('pt-BR') : 'data desconhecida'}`;
+      } else if (certInfo?.valido) {
+        certOk = true;
+        const dias = certInfo.diasRestantes ?? 0;
+        certMsg = dias <= 30 ? `Certificado válido (Expira em ${dias} dias!)` : 'Certificado A1 Válido';
+        certDetails = `Titular: ${certInfo.titular || 'Empresa'} • Vence em ${new Date(certInfo.validTo).toLocaleDateString('pt-BR')}`;
+      } else {
+        certOk = false;
+        certMsg = 'Certificado A1 pendente de configuração';
+        certDetails = 'Configure o certificado .pfx nas configurações do app';
+      }
+
+      // 3. CSC e Token SEFAZ
+      const hasCsc = Boolean(compData.csc && String(compData.csc).trim().length > 0);
+      const hasCscId = Boolean(compData.cscId && String(compData.cscId).trim().length > 0);
+      const cscOk = hasCsc && hasCscId;
+      const amb = compData.ambienteFiscal === 'producao' ? 'Produção (Oficial)' : 'Homologação (Testes)';
+      const cscMsg = cscOk ? `Token CSC e ID ativos (${amb})` : 'Token CSC ou CSC ID ausentes';
+      const cscDetails = cscOk ? `ID: ${compData.cscId} • Ambiente SEFAZ: ${amb}` : 'Obrigatório para gerar o QR Code da NFC-e';
+
+      // 4. Impressoras
+      const activePrinters = printData.filter((p: any) => p.ativo !== false && p.ativo !== 0);
+      const printerOk = activePrinters.length > 0;
+      const printerMsg = printerOk ? `${activePrinters.length} impressora(s) operacional(is)` : 'Nenhuma impressora configurada';
+      const printerDetails = printerOk ? activePrinters.map((p: any) => p.nome).join(', ') : 'Cadastre impressoras para pedidos, comandas ou cupom';
+
+      const score = (companyOk ? 1 : 0) + (certOk ? 1 : 0) + (cscOk ? 1 : 0) + (printerOk ? 1 : 0);
+
+      setSystemHealth({
+        loading: false,
+        score,
+        companyOk,
+        companyMsg,
+        companyDetails,
+        certOk,
+        certMsg,
+        certDetails,
+        cscOk,
+        cscMsg,
+        cscDetails,
+        printerOk,
+        printerMsg,
+        printerDetails,
+      });
+    } catch (e) {
+      console.error('Erro ao verificar saúde do sistema:', e);
+      setSystemHealth(prev => ({ ...prev, loading: false }));
+    }
+  };
+
   const handleAbrirResetModal = () => {
     setResetUsername(user?.email || user?.nome || '');
     setResetPassword('');
@@ -212,6 +327,7 @@ export default function AdminConfiguracoesScreen() {
       return;
     }
     loadUsers();
+    checkSystemHealth();
   }, []);
 
   const loadUsers = async () => {
@@ -287,6 +403,7 @@ export default function AdminConfiguracoesScreen() {
       else Alert.alert('Sucesso', msg);
 
       setCompanyModalVisible(false);
+      checkSystemHealth();
     } catch (error: any) {
       console.error('Erro ao salvar empresa:', error);
       // Extrair mensagem real do erro
@@ -765,7 +882,198 @@ export default function AdminConfiguracoesScreen() {
   return (
     <View style={styles.container}>
       <ScreenIdentifier screenName="Admin - Configurações" />
+      <View style={styles.topHeader}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.pageTitle}>Configurações do Sistema</Text>
+          <Text style={styles.pageSubtitle}>Painel Administrativo & Checklist Operacional</Text>
+        </View>
+        <ScreenHelpButton topicId="fiscal-config" style={{ marginLeft: 12 }} />
+      </View>
       <ScrollView style={styles.content}>
+        {/* Card de Saúde do Sistema (Checklist de Prontidão Operacional) */}
+        <View style={healthStyles.cardContainer}>
+          <View style={healthStyles.headerRow}>
+            <View style={{ flex: 1, paddingRight: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                <SafeIcon
+                  name="shield-checkmark"
+                  size={22}
+                  color={systemHealth.score === 4 ? "#2E7D32" : (systemHealth.score >= 2 ? "#ED6C02" : "#D32F2F")}
+                  fallbackText="🛡️"
+                />
+                <Text style={healthStyles.cardTitle}>Saúde & Prontidão Operacional</Text>
+              </View>
+              <Text style={healthStyles.cardSubtitle}>
+                Diagnóstico dos 4 pilares essenciais para operação de vendas e emissão fiscal
+              </Text>
+            </View>
+
+            <View style={{ alignItems: 'flex-end', gap: 6 }}>
+              <View style={[
+                healthStyles.scoreBadge,
+                systemHealth.score === 4 ? healthStyles.scoreBadgeGreen : (systemHealth.score >= 2 ? healthStyles.scoreBadgeOrange : healthStyles.scoreBadgeRed)
+              ]}>
+                <Text style={[
+                  healthStyles.scoreBadgeText,
+                  systemHealth.score === 4 ? healthStyles.scoreBadgeTextGreen : (systemHealth.score >= 2 ? healthStyles.scoreBadgeTextOrange : healthStyles.scoreBadgeTextRed)
+                ]}>
+                  {systemHealth.loading ? 'Verificando...' : `${Math.round((systemHealth.score / 4) * 100)}% Pronto (${systemHealth.score}/4)`}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={checkSystemHealth}
+                disabled={systemHealth.loading}
+                style={healthStyles.refreshBtn}
+                activeOpacity={0.7}
+              >
+                <SafeIcon name="refresh" size={14} color="#1976D2" fallbackText="🔄" />
+                <Text style={healthStyles.refreshBtnText}>Recarregar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {systemHealth.loading ? (
+            <View style={{ paddingVertical: 20, alignItems: 'center', justifyContent: 'center' }}>
+              <ActivityIndicator size="small" color="#1976D2" />
+              <Text style={{ marginTop: 8, fontSize: 13, color: '#666' }}>Avaliando parâmetros do sistema...</Text>
+            </View>
+          ) : (
+            <View style={healthStyles.pillarsGrid}>
+              {/* Pilar 1: Empresa */}
+              <View style={[healthStyles.pillarItem, systemHealth.companyOk ? healthStyles.pillarItemOk : healthStyles.pillarItemWarn]}>
+                <View style={[healthStyles.pillarIconWrap, systemHealth.companyOk ? healthStyles.pillarIconOk : healthStyles.pillarIconWarn]}>
+                  <SafeIcon
+                    name={systemHealth.companyOk ? "business" : "alert-circle"}
+                    size={22}
+                    color={systemHealth.companyOk ? "#2E7D32" : "#D32F2F"}
+                    fallbackText={systemHealth.companyOk ? "🏢" : "!"}
+                  />
+                </View>
+                <View style={healthStyles.pillarBody}>
+                  <View style={healthStyles.pillarHeaderLine}>
+                    <Text style={healthStyles.pillarName}>1. Dados da Empresa</Text>
+                    <Text style={[healthStyles.statusTag, systemHealth.companyOk ? healthStyles.statusTagOk : healthStyles.statusTagWarn]}>
+                      {systemHealth.companyOk ? 'OK' : 'Pendente'}
+                    </Text>
+                  </View>
+                  <Text style={healthStyles.pillarMsg}>{systemHealth.companyMsg}</Text>
+                  {Boolean(systemHealth.companyDetails) && (
+                    <Text style={healthStyles.pillarDetails} numberOfLines={2}>{systemHealth.companyDetails}</Text>
+                  )}
+                  <TouchableOpacity
+                    style={[healthStyles.pillarActionBtn, systemHealth.companyOk ? healthStyles.pillarActionBtnOutline : healthStyles.pillarActionBtnSolid]}
+                    onPress={loadCompany}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[healthStyles.pillarActionBtnText, systemHealth.companyOk ? healthStyles.pillarActionBtnTextOutline : healthStyles.pillarActionBtnTextSolid]}>
+                      {systemHealth.companyOk ? 'Ver / Editar Empresa' : 'Cadastrar Empresa'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Pilar 2: Certificado Digital A1 */}
+              <View style={[healthStyles.pillarItem, systemHealth.certOk ? healthStyles.pillarItemOk : healthStyles.pillarItemWarn]}>
+                <View style={[healthStyles.pillarIconWrap, systemHealth.certOk ? healthStyles.pillarIconOk : healthStyles.pillarIconWarn]}>
+                  <SafeIcon
+                    name={systemHealth.certOk ? "shield-checkmark" : "shield-outline"}
+                    size={22}
+                    color={systemHealth.certOk ? "#2E7D32" : "#D32F2F"}
+                    fallbackText={systemHealth.certOk ? "📜" : "!"}
+                  />
+                </View>
+                <View style={healthStyles.pillarBody}>
+                  <View style={healthStyles.pillarHeaderLine}>
+                    <Text style={healthStyles.pillarName}>2. Certificado Digital A1</Text>
+                    <Text style={[healthStyles.statusTag, systemHealth.certOk ? healthStyles.statusTagOk : healthStyles.statusTagWarn]}>
+                      {systemHealth.certOk ? 'OK' : 'Pendente'}
+                    </Text>
+                  </View>
+                  <Text style={healthStyles.pillarMsg}>{systemHealth.certMsg}</Text>
+                  {Boolean(systemHealth.certDetails) && (
+                    <Text style={healthStyles.pillarDetails} numberOfLines={2}>{systemHealth.certDetails}</Text>
+                  )}
+                  <TouchableOpacity
+                    style={[healthStyles.pillarActionBtn, systemHealth.certOk ? healthStyles.pillarActionBtnOutline : healthStyles.pillarActionBtnSolid]}
+                    onPress={() => router.push('/configuracoes')}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[healthStyles.pillarActionBtnText, systemHealth.certOk ? healthStyles.pillarActionBtnTextOutline : healthStyles.pillarActionBtnTextSolid]}>
+                      {systemHealth.certOk ? 'Gerenciar Certificado' : 'Configurar Certificado'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Pilar 3: CSC e Token SEFAZ */}
+              <View style={[healthStyles.pillarItem, systemHealth.cscOk ? healthStyles.pillarItemOk : healthStyles.pillarItemWarn]}>
+                <View style={[healthStyles.pillarIconWrap, systemHealth.cscOk ? healthStyles.pillarIconOk : healthStyles.pillarIconWarn]}>
+                  <SafeIcon
+                    name={systemHealth.cscOk ? "key" : "alert-circle"}
+                    size={22}
+                    color={systemHealth.cscOk ? "#2E7D32" : "#D32F2F"}
+                    fallbackText={systemHealth.cscOk ? "🔑" : "!"}
+                  />
+                </View>
+                <View style={healthStyles.pillarBody}>
+                  <View style={healthStyles.pillarHeaderLine}>
+                    <Text style={healthStyles.pillarName}>3. Token CSC (SEFAZ)</Text>
+                    <Text style={[healthStyles.statusTag, systemHealth.cscOk ? healthStyles.statusTagOk : healthStyles.statusTagWarn]}>
+                      {systemHealth.cscOk ? 'OK' : 'Pendente'}
+                    </Text>
+                  </View>
+                  <Text style={healthStyles.pillarMsg}>{systemHealth.cscMsg}</Text>
+                  {Boolean(systemHealth.cscDetails) && (
+                    <Text style={healthStyles.pillarDetails} numberOfLines={2}>{systemHealth.cscDetails}</Text>
+                  )}
+                  <TouchableOpacity
+                    style={[healthStyles.pillarActionBtn, systemHealth.cscOk ? healthStyles.pillarActionBtnOutline : healthStyles.pillarActionBtnSolid]}
+                    onPress={() => router.push('/configuracoes')}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[healthStyles.pillarActionBtnText, systemHealth.cscOk ? healthStyles.pillarActionBtnTextOutline : healthStyles.pillarActionBtnTextSolid]}>
+                      {systemHealth.cscOk ? 'Ver Token CSC' : 'Configurar CSC'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Pilar 4: Impressoras */}
+              <View style={[healthStyles.pillarItem, systemHealth.printerOk ? healthStyles.pillarItemOk : healthStyles.pillarItemWarn]}>
+                <View style={[healthStyles.pillarIconWrap, systemHealth.printerOk ? healthStyles.pillarIconOk : healthStyles.pillarIconWarn]}>
+                  <SafeIcon
+                    name={systemHealth.printerOk ? "print" : "alert-circle"}
+                    size={22}
+                    color={systemHealth.printerOk ? "#2E7D32" : "#D32F2F"}
+                    fallbackText={systemHealth.printerOk ? "🖨️" : "!"}
+                  />
+                </View>
+                <View style={healthStyles.pillarBody}>
+                  <View style={healthStyles.pillarHeaderLine}>
+                    <Text style={healthStyles.pillarName}>4. Impressoras Operacionais</Text>
+                    <Text style={[healthStyles.statusTag, systemHealth.printerOk ? healthStyles.statusTagOk : healthStyles.statusTagWarn]}>
+                      {systemHealth.printerOk ? 'OK' : 'Pendente'}
+                    </Text>
+                  </View>
+                  <Text style={healthStyles.pillarMsg}>{systemHealth.printerMsg}</Text>
+                  {Boolean(systemHealth.printerDetails) && (
+                    <Text style={healthStyles.pillarDetails} numberOfLines={2}>{systemHealth.printerDetails}</Text>
+                  )}
+                  <TouchableOpacity
+                    style={[healthStyles.pillarActionBtn, systemHealth.printerOk ? healthStyles.pillarActionBtnOutline : healthStyles.pillarActionBtnSolid]}
+                    onPress={() => router.push('/configuracoes')}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[healthStyles.pillarActionBtnText, systemHealth.printerOk ? healthStyles.pillarActionBtnTextOutline : healthStyles.pillarActionBtnTextSolid]}>
+                      {systemHealth.printerOk ? 'Gerenciar Impressoras' : 'Adicionar Impressora'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          )}
+        </View>
+
         {/* Seção de Informações do Sistema */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Informações do Sistema</Text>
@@ -2117,6 +2425,27 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#f5f5f5',
   },
+  topHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 12,
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  pageTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#1E293B',
+  },
+  pageSubtitle: {
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 2,
+  },
   content: {
     flex: 1,
   },
@@ -2807,5 +3136,186 @@ const resetStyles = StyleSheet.create({
     color: '#fff',
     fontSize: 15,
     fontWeight: 'bold',
+  },
+});
+
+const healthStyles = StyleSheet.create({
+  cardContainer: {
+    backgroundColor: '#fff',
+    marginHorizontal: 16,
+    marginTop: 16,
+    marginBottom: 24,
+    borderRadius: 14,
+    padding: 16,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+    paddingBottom: 12,
+    marginBottom: 14,
+  },
+  cardTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  cardSubtitle: {
+    fontSize: 12,
+    color: '#64748B',
+    lineHeight: 16,
+  },
+  scoreBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 20,
+  },
+  scoreBadgeGreen: {
+    backgroundColor: '#DCFCE7',
+  },
+  scoreBadgeOrange: {
+    backgroundColor: '#FEF3C7',
+  },
+  scoreBadgeRed: {
+    backgroundColor: '#FEE2E2',
+  },
+  scoreBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  scoreBadgeTextGreen: {
+    color: '#15803D',
+  },
+  scoreBadgeTextOrange: {
+    color: '#B45309',
+  },
+  scoreBadgeTextRed: {
+    color: '#B91C1C',
+  },
+  refreshBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: '#EFF6FF',
+  },
+  refreshBtnText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#1D4ED8',
+  },
+  pillarsGrid: {
+    flexDirection: Platform.OS === 'web' ? 'row' : 'column',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  pillarItem: {
+    width: Platform.OS === 'web' ? '48.5%' : '100%',
+    minWidth: Platform.OS === 'web' ? 280 : undefined,
+    flex: Platform.OS === 'web' ? 1 : undefined,
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'flex-start',
+  },
+  pillarItemOk: {
+    backgroundColor: '#F0FDF4',
+    borderColor: '#BBF7D0',
+  },
+  pillarItemWarn: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
+  },
+  pillarIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pillarIconOk: {
+    backgroundColor: '#DCFCE7',
+  },
+  pillarIconWarn: {
+    backgroundColor: '#FEF3C7',
+  },
+  pillarBody: {
+    flex: 1,
+  },
+  pillarHeaderLine: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 2,
+  },
+  pillarName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  statusTag: {
+    fontSize: 10,
+    fontWeight: '700',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 4,
+  },
+  statusTagOk: {
+    backgroundColor: '#22C55E',
+    color: '#fff',
+  },
+  statusTagWarn: {
+    backgroundColor: '#F59E0B',
+    color: '#fff',
+  },
+  pillarMsg: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#334155',
+    marginTop: 2,
+  },
+  pillarDetails: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+    lineHeight: 14,
+  },
+  pillarActionBtn: {
+    marginTop: 8,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 6,
+  },
+  pillarActionBtnOutline: {
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  pillarActionBtnSolid: {
+    backgroundColor: '#2563EB',
+  },
+  pillarActionBtnText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  pillarActionBtnTextOutline: {
+    color: '#334155',
+  },
+  pillarActionBtnTextSolid: {
+    color: '#fff',
   },
 });

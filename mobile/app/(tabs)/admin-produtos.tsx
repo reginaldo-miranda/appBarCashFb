@@ -33,6 +33,7 @@ import BulkProductModal from '../../src/components/BulkProductModal';
 import BulkFiscalModal from '../../src/components/BulkFiscalModal';
 import SmartBatchProductModal from '../../src/components/SmartBatchProductModal';
 import { validateVariationConfigForCategory, promptOpenVariationTypes, showFeedbackAlert } from '../../src/utils/variationValidation';
+import { ScreenHelpButton } from '../../src/components/ScreenHelpButton';
 
 const { width, height } = Dimensions.get('window');
 const isWeb = Platform.OS === 'web';
@@ -1049,6 +1050,8 @@ export default function AdminProdutosScreen() {
               {isLargeScreen ? 'Cadastro Inteligente' : 'Inteligente'}
             </Text>
           </TouchableOpacity>
+
+          <ScreenHelpButton topicId="cad-produtos" />
         </View>
       </View>
 

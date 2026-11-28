@@ -18,6 +18,7 @@ import { useAuth } from '../../src/contexts/AuthContext';
 import ScreenIdentifier from '../../src/components/ScreenIdentifier';
 import { events } from '../../src/utils/eventBus';
 import { SafeIcon } from '../../components/SafeIcon';
+import { ScreenHelpButton } from '../../src/components/ScreenHelpButton';
 
 interface Sale {
   _id: string;
@@ -763,6 +764,8 @@ export default function CaixaScreen() {
         </View>
 
         <View style={styles.headerActions}>
+          <ScreenHelpButton topicId="caixa-abertura" />
+
           <TouchableOpacity
             onPress={() => setMostrarValores((v) => !v)}
             style={styles.iconBtn}

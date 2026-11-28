@@ -831,161 +831,213 @@ export default function HistoricoScreen() {
       </View>
 
       {/* ── Modal de Detalhes ─────────────────────────────────────────────── */}
-      <Modal visible={modalVisible} animationType="slide" presentationStyle="pageSheet">
+      <Modal
+        visible={modalVisible}
+        animationType="fade"
+        transparent={true}
+        onRequestClose={() => setModalVisible(false)}
+      >
         {selectedSale && (
-          <View style={styles.modalContainer}>
-            {/* Header */}
-            <View style={styles.modalHeader}>
-              <View>
-                <Text style={styles.modalTitle}>Detalhes da Venda</Text>
-                <Text style={styles.modalSubTitle}>
-                  #{selectedSale.numeroComanda || selectedSale.nomeComanda || selectedSale._id.slice(-6)}
-                </Text>
-              </View>
-              <View style={styles.modalHeaderRight}>
-                {/* Badge fiscal no modal */}
-                <View style={[
-                  styles.fiscalBadgeLarge,
-                  isFiscal(selectedSale) ? styles.fiscalBadgeFiscal : styles.fiscalBadgeComum
-                ]}>
-                  <Ionicons
-                    name={isFiscal(selectedSale) ? 'shield-checkmark' : 'document-text'}
-                    size={14}
-                    color="#fff"
-                  />
-                  <Text style={styles.fiscalBadgeLargeText}>
-                    {isFiscal(selectedSale) ? 'NFC-e Autorizada' : 'Cupom Comum'}
+          <View style={styles.modalOverlay}>
+            <TouchableOpacity
+              style={styles.modalBackdrop}
+              activeOpacity={1}
+              onPress={() => setModalVisible(false)}
+            />
+            <View style={styles.modalContainer}>
+              {/* Header */}
+              <View style={styles.modalHeader}>
+                <View style={styles.modalHeaderLeft}>
+                  <Text style={styles.modalTitle}>Detalhes da Venda</Text>
+                  <Text style={styles.modalSubTitle}>
+                    #{selectedSale.numeroComanda || selectedSale.nomeComanda || selectedSale._id.slice(-6)}
                   </Text>
                 </View>
-                <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.closeBtn}>
-                  <SafeIcon name="close" size={24} color="#333" fallbackText="×" />
-                </TouchableOpacity>
+
+                <View style={styles.modalHeaderRight}>
+                  {/* Total em destaque no cabeçalho */}
+                  <View style={styles.headerTotalContainer}>
+                    <Text style={styles.headerTotalLabel}>TOTAL</Text>
+                    <Text style={styles.headerTotalVal}>R$ {selectedSale.total.toFixed(2)}</Text>
+                  </View>
+
+                  {/* Badge fiscal no modal */}
+                  <View style={[
+                    styles.fiscalBadgeLarge,
+                    isFiscal(selectedSale) ? styles.fiscalBadgeFiscal : styles.fiscalBadgeComum
+                  ]}>
+                    <Ionicons
+                      name={isFiscal(selectedSale) ? 'shield-checkmark' : 'document-text'}
+                      size={13}
+                      color="#fff"
+                    />
+                    <Text style={styles.fiscalBadgeLargeText}>
+                      {isFiscal(selectedSale) ? 'NFC-e Autorizada' : 'Cupom Comum'}
+                    </Text>
+                  </View>
+
+                  <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.closeBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                    <SafeIcon name="close" size={22} color="#475569" fallbackText="×" />
+                  </TouchableOpacity>
+                </View>
               </View>
-            </View>
 
-            <ScrollView style={styles.modalContent}>
-              {/* Dados da venda */}
-              <View style={styles.saleDetailCard}>
-                <Text style={styles.saleDetailTotal}>R$ {selectedSale.total.toFixed(2)}</Text>
+              {/* Corpo rolável com grid compacto de metadados e itens */}
+              <ScrollView
+                style={styles.modalContent}
+                contentContainerStyle={{ paddingBottom: 10 }}
+                showsVerticalScrollIndicator={false}
+              >
+                {/* Dados da venda em 2 colunas */}
+                <View style={styles.saleDetailCard}>
+                  <View style={styles.detailGrid}>
+                    <View style={styles.gridCol}>
+                      <View style={styles.compactInfoItem}>
+                        <Text style={styles.compactInfoLabel}>Funcionário</Text>
+                        <Text style={styles.compactInfoValue} numberOfLines={1}>
+                          {selectedSale.funcionario?.nome || 'Não informado'}
+                        </Text>
+                      </View>
+                      <View style={styles.compactInfoItem}>
+                        <Text style={styles.compactInfoLabel}>Tipo / Local</Text>
+                        <Text style={styles.compactInfoValue} numberOfLines={1}>
+                          {getTypeText(selectedSale.tipoVenda)}{selectedSale.mesa?.numero ? ` (Mesa ${selectedSale.mesa.numero})` : ''}
+                        </Text>
+                      </View>
+                      {selectedSale.cliente?.nome && selectedSale.cliente.nome !== 'Não informado' && (
+                        <View style={styles.compactInfoItem}>
+                          <Text style={styles.compactInfoLabel}>Cliente</Text>
+                          <Text style={styles.compactInfoValue} numberOfLines={1}>
+                            {selectedSale.cliente.nome}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
 
-                <View style={styles.saleDetailInfo}>
-                  <View style={styles.infoItem}>
-                    <Text style={styles.infoLabel}>Tipo:</Text>
-                    <Text style={styles.infoValue}>{getTypeText(selectedSale.tipoVenda)}</Text>
-                  </View>
-                  <View style={styles.infoItem}>
-                    <Text style={styles.infoLabel}>Cliente:</Text>
-                    <Text style={styles.infoValue}>{selectedSale.cliente?.nome || 'Não informado'}</Text>
-                  </View>
-                  {selectedSale.cliente?.cpf && (
-                    <View style={styles.infoItem}>
-                      <Text style={styles.infoLabel}>CPF:</Text>
-                      <Text style={styles.infoValue}>{selectedSale.cliente.cpf}</Text>
+                    <View style={styles.gridCol}>
+                      <View style={styles.compactInfoItem}>
+                        <Text style={styles.compactInfoLabel}>Pagamento</Text>
+                        <Text style={styles.compactInfoValue} numberOfLines={1}>
+                          {selectedSale.formaPagamento || 'Não informado'}
+                        </Text>
+                      </View>
+                      <View style={styles.compactInfoItem}>
+                        <Text style={styles.compactInfoLabel}>Data / Hora</Text>
+                        <Text style={styles.compactInfoValue} numberOfLines={1}>
+                          {new Date(selectedSale.dataVenda).toLocaleString('pt-BR')}
+                        </Text>
+                      </View>
+                      {selectedSale.cliente?.cpf && (
+                        <View style={styles.compactInfoItem}>
+                          <Text style={styles.compactInfoLabel}>CPF Cliente</Text>
+                          <Text style={styles.compactInfoValue} numberOfLines={1}>
+                            {selectedSale.cliente.cpf}
+                          </Text>
+                        </View>
+                      )}
                     </View>
-                  )}
-                  <View style={styles.infoItem}>
-                    <Text style={styles.infoLabel}>Funcionário:</Text>
-                    <Text style={styles.infoValue}>{selectedSale.funcionario?.nome || 'Não informado'}</Text>
                   </View>
-                  <View style={styles.infoItem}>
-                    <Text style={styles.infoLabel}>Pagamento:</Text>
-                    <Text style={styles.infoValue}>{selectedSale.formaPagamento || 'Não informado'}</Text>
-                  </View>
-                  <View style={styles.infoItem}>
-                    <Text style={styles.infoLabel}>Data:</Text>
-                    <Text style={styles.infoValue}>{new Date(selectedSale.dataVenda).toLocaleString('pt-BR')}</Text>
-                  </View>
-                  {selectedSale.mesa?.numero && (
-                    <View style={styles.infoItem}>
-                      <Text style={styles.infoLabel}>Mesa:</Text>
-                      <Text style={styles.infoValue}>{selectedSale.mesa.numero}</Text>
-                    </View>
-                  )}
+
                   {/* Dados fiscais se disponíveis */}
                   {isFiscal(selectedSale) && selectedSale.nfce && (
-                    <>
-                      <View style={styles.infoItem}>
-                        <Text style={styles.infoLabel}>Nº NFC-e:</Text>
-                        <Text style={styles.infoValue}>{selectedSale.nfce.numero || 'N/A'}</Text>
+                    <View style={styles.fiscalInfoBox}>
+                      <View style={styles.fiscalInfoRow}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.compactInfoLabel}>Nº NFC-e</Text>
+                          <Text style={styles.fiscalInfoVal}>{selectedSale.nfce.numero || 'N/A'}</Text>
+                        </View>
+                        <View style={{ flex: 2 }}>
+                          <Text style={styles.compactInfoLabel}>Protocolo</Text>
+                          <Text style={styles.fiscalInfoVal} numberOfLines={1}>
+                            {selectedSale.nfce.protocolo || 'N/A'}
+                          </Text>
+                        </View>
                       </View>
-                      <View style={styles.infoItem}>
-                        <Text style={styles.infoLabel}>Protocolo:</Text>
-                        <Text style={[styles.infoValue, { fontSize: 12 }]}>{selectedSale.nfce.protocolo || 'N/A'}</Text>
-                      </View>
-                    </>
-                  )}
-                </View>
-              </View>
-
-              {/* Itens */}
-              <View style={styles.itemsContainer}>
-                <Text style={styles.itemsTitle}>Itens da Venda</Text>
-                {Array.isArray(selectedSale.itens) && selectedSale.itens.map((item, index) => (
-                  <View key={index} style={styles.itemRow}>
-                    <View style={styles.itemInfo}>
-                      <Text style={styles.itemName}>{item.nomeProduto}</Text>
-                      <Text style={styles.itemQuantity}>Qtd: {item.quantidade}</Text>
                     </View>
-                    <Text style={styles.itemTotal}>R$ {Number(item.subtotal).toFixed(2)}</Text>
-                  </View>
-                ))}
-              </View>
-
-              {/* ── Botão Principal de Reimpressão ──────────────────────────── */}
-              {selectedSale.status === 'finalizada' && (
-                <TouchableOpacity
-                  style={[
-                    styles.reprintMainBtn,
-                    isFiscal(selectedSale) ? styles.reprintMainFiscal : styles.reprintMainComum,
-                    reprinting && styles.reprintMainDisabled,
-                  ]}
-                  onPress={() => handleReprint(selectedSale)}
-                  disabled={reprinting}
-                >
-                  {reprinting ? (
-                    <ActivityIndicator color="#fff" size="small" />
-                  ) : (
-                    <Ionicons name="print" size={22} color="#fff" />
                   )}
-                  <Text style={styles.reprintMainText}>
-                    {reprinting
-                      ? 'Imprimindo...'
-                      : isFiscal(selectedSale)
-                        ? '🧾 Reimprimir NFC-e (DANFE)'
-                        : '🖨 Reimprimir Recibo Comum'}
-                  </Text>
-                </TouchableOpacity>
-              )}
-
-              {/* Botão para Gerar Cupom Fiscal (NFC-e) retroativo */}
-              {selectedSale.status === 'finalizada' && !isFiscal(selectedSale) && (
-                <TouchableOpacity
-                  style={[
-                    styles.reprintMainBtn,
-                    { backgroundColor: '#FF9800', marginTop: 8 },
-                    reprinting && styles.reprintMainDisabled,
-                  ]}
-                  onPress={() => handleEmitRetroNfce(selectedSale)}
-                  disabled={reprinting}
-                >
-                  <Ionicons name="receipt-outline" size={22} color="#fff" />
-                  <Text style={styles.reprintMainText}>
-                    🧾 Gerar Cupom Fiscal (NFC-e)
-                  </Text>
-                </TouchableOpacity>
-              )}
-
-              {selectedSale.status === 'cancelada' && (
-                <View style={styles.canceledWarning}>
-                  <Ionicons name="warning" size={18} color="#F44336" />
-                  <Text style={styles.canceledWarningText}>
-                    Venda cancelada — reimpressão não disponível
-                  </Text>
                 </View>
-              )}
 
-              <View style={{ height: 40 }} />
-            </ScrollView>
+                {/* Itens */}
+                <View style={styles.itemsContainer}>
+                  <View style={styles.itemsHeaderRow}>
+                    <Text style={styles.itemsTitle}>Itens da Venda</Text>
+                    <Text style={styles.itemsCount}>
+                      {Array.isArray(selectedSale.itens) ? `${selectedSale.itens.length} ${selectedSale.itens.length === 1 ? 'item' : 'itens'}` : '0 itens'}
+                    </Text>
+                  </View>
+                  {Array.isArray(selectedSale.itens) && selectedSale.itens.map((item, index) => (
+                    <View
+                      key={index}
+                      style={[
+                        styles.itemRow,
+                        index === selectedSale.itens.length - 1 && { borderBottomWidth: 0 }
+                      ]}
+                    >
+                      <View style={styles.itemInfo}>
+                        <Text style={styles.itemName}>{item.nomeProduto}</Text>
+                        <Text style={styles.itemQuantity}>Qtd: {item.quantidade}</Text>
+                      </View>
+                      <Text style={styles.itemTotal}>R$ {Number(item.subtotal).toFixed(2)}</Text>
+                    </View>
+                  ))}
+                </View>
+              </ScrollView>
+
+              {/* ── Rodapé Fixo com Botão de Ação ─────────────────────────── */}
+              <View style={styles.modalFooter}>
+                {selectedSale.status === 'finalizada' && (
+                  <TouchableOpacity
+                    style={[
+                      styles.reprintMainBtn,
+                      isFiscal(selectedSale) ? styles.reprintMainFiscal : styles.reprintMainComum,
+                      reprinting && styles.reprintMainDisabled,
+                    ]}
+                    onPress={() => handleReprint(selectedSale)}
+                    disabled={reprinting}
+                  >
+                    {reprinting ? (
+                      <ActivityIndicator color="#fff" size="small" />
+                    ) : (
+                      <Ionicons name="print" size={18} color="#fff" />
+                    )}
+                    <Text style={styles.reprintMainText}>
+                      {reprinting
+                        ? 'Imprimindo...'
+                        : isFiscal(selectedSale)
+                          ? '🧾 Reimprimir NFC-e (DANFE)'
+                          : '🖨 Reimprimir Recibo Comum'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+                {/* Botão para Gerar Cupom Fiscal (NFC-e) retroativo */}
+                {selectedSale.status === 'finalizada' && !isFiscal(selectedSale) && (
+                  <TouchableOpacity
+                    style={[
+                      styles.reprintMainBtn,
+                      { backgroundColor: '#F59E0B', marginTop: 8 },
+                      reprinting && styles.reprintMainDisabled,
+                    ]}
+                    onPress={() => handleEmitRetroNfce(selectedSale)}
+                    disabled={reprinting}
+                  >
+                    <Ionicons name="receipt-outline" size={18} color="#fff" />
+                    <Text style={styles.reprintMainText}>
+                      🧾 Gerar Cupom Fiscal (NFC-e)
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+                {selectedSale.status === 'cancelada' && (
+                  <View style={styles.canceledWarning}>
+                    <Ionicons name="warning" size={18} color="#EF4444" />
+                    <Text style={styles.canceledWarningText}>
+                      Venda cancelada — reimpressão não disponível
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </View>
           </View>
         )}
       </Modal>
@@ -1280,85 +1332,175 @@ const styles = StyleSheet.create({
   emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 60 },
   emptyText: { fontSize: 16, color: '#666', marginTop: 16 },
 
-  modalContainer: { flex: 1, backgroundColor: '#fff' },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+  },
+  modalBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  modalContainer: {
+    width: '100%',
+    maxWidth: 540,
+    maxHeight: '90%',
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.2,
+    shadowRadius: 16,
+    elevation: 10,
+    display: 'flex',
+    flexDirection: 'column',
+  },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    padding: 20,
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: '#F1F5F9',
+    backgroundColor: '#FFFFFF',
   },
-  modalTitle: { fontSize: 18, fontWeight: 'bold', color: '#333' },
-  modalSubTitle: { fontSize: 13, color: '#666', marginTop: 2 },
+  modalHeaderLeft: { flex: 1, marginRight: 8 },
+  modalTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A' },
+  modalSubTitle: { fontSize: 12, color: '#64748B', marginTop: 1 },
   modalHeaderRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  closeBtn: { padding: 4 },
-  modalContent: { flex: 1, padding: 20 },
+  headerTotalContainer: { alignItems: 'flex-end', marginRight: 2 },
+  headerTotalLabel: { fontSize: 9, fontWeight: '700', color: '#64748B', letterSpacing: 0.5 },
+  headerTotalVal: { fontSize: 16, fontWeight: '800', color: '#16A34A' },
+  closeBtn: {
+    padding: 6,
+    borderRadius: 20,
+    backgroundColor: '#F8FAFC',
+  },
+  modalContent: {
+    flex: 1,
+    paddingHorizontal: 14,
+    paddingTop: 12,
+  },
 
   saleDetailCard: {
-    backgroundColor: '#f8f9fa',
-    borderRadius: 12,
-    padding: 20,
-    marginBottom: 20,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
-  saleDetailTotal: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#2196F3',
-    textAlign: 'center',
-    marginBottom: 16,
+  detailGrid: {
+    flexDirection: 'row',
+    gap: 12,
   },
-  saleDetailInfo: { gap: 12 },
-  infoItem: { flexDirection: 'row', justifyContent: 'space-between' },
-  infoLabel: { fontSize: 14, color: '#666', fontWeight: '500' },
-  infoValue: { fontSize: 14, color: '#333', fontWeight: 'bold', maxWidth: '60%', textAlign: 'right' },
+  gridCol: {
+    flex: 1,
+    gap: 8,
+  },
+  compactInfoItem: {
+    gap: 2,
+  },
+  compactInfoLabel: {
+    fontSize: 11,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  compactInfoValue: {
+    fontSize: 12,
+    color: '#1E293B',
+    fontWeight: '700',
+  },
+  fiscalInfoBox: {
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+  },
+  fiscalInfoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  fiscalInfoVal: {
+    fontSize: 12,
+    color: '#0F172A',
+    fontWeight: '700',
+  },
 
-  itemsContainer: { backgroundColor: '#fff', borderRadius: 12, padding: 16, marginBottom: 16 },
-  itemsTitle: { fontSize: 16, fontWeight: 'bold', color: '#333', marginBottom: 16 },
+  itemsContainer: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 6,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  itemsHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  itemsTitle: { fontSize: 13, fontWeight: '700', color: '#1E293B' },
+  itemsCount: { fontSize: 11, color: '#64748B', fontWeight: '600' },
   itemRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: '#F1F5F9',
   },
   itemInfo: { flex: 1 },
-  itemName: { fontSize: 14, fontWeight: '500', color: '#333' },
-  itemQuantity: { fontSize: 12, color: '#666', marginTop: 2 },
-  itemTotal: { fontSize: 14, fontWeight: 'bold', color: '#2196F3' },
+  itemName: { fontSize: 13, fontWeight: '500', color: '#1E293B' },
+  itemQuantity: { fontSize: 11, color: '#64748B', marginTop: 1 },
+  itemTotal: { fontSize: 13, fontWeight: '700', color: '#0284C7' },
 
-  // Botão principal de reimpressão no modal
+  // Rodapé fixo
+  modalFooter: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+    backgroundColor: '#FFFFFF',
+  },
   reprintMainBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    padding: 18,
-    borderRadius: 14,
-    marginBottom: 12,
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 10,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 5,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
   },
-  reprintMainFiscal: { backgroundColor: '#2e7d32' },
-  reprintMainComum: { backgroundColor: '#1565c0' },
+  reprintMainFiscal: { backgroundColor: '#16A34A' },
+  reprintMainComum: { backgroundColor: '#2563EB' },
   reprintMainDisabled: { opacity: 0.6 },
-  reprintMainText: { color: '#fff', fontSize: 17, fontWeight: 'bold' },
+  reprintMainText: { color: '#fff', fontSize: 14, fontWeight: '700' },
 
   // Aviso cancelada
   canceledWarning: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#fff3f3',
-    borderRadius: 10,
-    padding: 14,
-    marginBottom: 12,
+    backgroundColor: '#FEF2F2',
+    borderRadius: 8,
+    padding: 10,
     borderWidth: 1,
-    borderColor: '#ffcdd2',
+    borderColor: '#FECACA',
   },
-  canceledWarningText: { color: '#c62828', fontSize: 14, fontWeight: '500' },
+  canceledWarningText: { color: '#DC2626', fontSize: 12, fontWeight: '600' },
 });

@@ -223,12 +223,45 @@ O sistema calcula e exibe instantaneamente o **Total Selecionado** na barra de r
     topics: [
       {
         id: 'cad-produtos',
-        title: 'Cadastrar Produtos e Variações',
+        title: 'Cadastrar Produtos e Dados Fiscais',
         content: `1. Acesse **Adm Produtos** e clique em **Novo Produto (+)**.
 2. Preencha Nome, Preço de Venda, Categoria e Código de Barras (EAN).
 3. Na seção **Dados Fiscais**, informe o NCM (8 dígitos), CFOP (ex: 5102) e CSOSN (ex: 102).
 4. Utilize o filtro **'Sem Fiscal'** na listagem para localizar produtos que ainda não têm dados fiscais preenchidos.
-5. Salve as alterações.`
+5. Se o produto tiver variação (ex: pizza meio a meio), vincule ao Tipo de Variação correspondente.
+6. Salve as alterações.`
+      },
+      {
+        id: 'cad-tipos-variacoes',
+        title: 'Como cadastrar Tipos de Variação (Pizzas, Sabores e Adicionais)',
+        content: `Os tipos de variação definem como produtos combinados são montados e cobrados:
+1. Acesse a tela de **Tipos de Variação** e clique em **+ Adicionar**.
+2. **Nome:** Informe o título da variação (ex: "Pizza 2 Sabores", "Pizza 3 Sabores", "Lanche com Adicionais").
+3. **Regra de Preço:** Escolha entre **Mais caro**, **Média** ou **Fixo** (conforme a política de cobrança).
+4. **Máx. Opções:** Digite a quantidade máxima de opções que o cliente pode escolher (ex: 2 para meio a meio, 3 para três sabores).
+5. **Categorias permitidas:** Selecione em quais categorias de produtos essa variação estará disponível (ex: apenas Pizzas).
+6. Clique em **Criar** para salvar.`
+      },
+      {
+        id: 'cad-regras-precos',
+        title: 'Regras de Cobrança: Mais Caro, Média e Preço Fixo',
+        content: `Entenda como o sistema calcula o valor final quando o cliente escolhe sabores ou adicionais:
+1. **Mais caro:** O sistema cobra pelo sabor de maior valor da combinação.
+• *Exemplo:* Meia Calabresa (R$ 40) + Meia Camarão (R$ 60) = Total cobrado: **R$ 60,00**.
+2. **Média:** O sistema soma o preço de todos os sabores escolhidos e divide pela quantidade.
+• *Exemplo:* Meia Calabresa (R$ 40) + Meia Camarão (R$ 60) = (40 + 60) / 2 = Total cobrado: **R$ 50,00**.
+3. **Fixo:** O sistema cobra um valor fixo previamente definido, independente dos sabores escolhidos.
+• *Exemplo:* Valor fixo definido em R$ 45,00. Qualquer combinação de 2 sabores custará **R$ 45,00**.`
+      },
+      {
+        id: 'cad-lancar-variacoes',
+        title: 'Como lançar Produtos com Variação na Venda e no Cardápio',
+        content: `Ao vender produtos que possuem variação (ex: pizzas com múltiplos sabores):
+1. Na tela de Venda, Comanda ou Cardápio Digital, clique sobre o produto.
+2. A janela interativa de seleção de variações será aberta automaticamente.
+3. Escolha os sabores ou opções desejados até atingir o limite estipulado no cadastro (ex: 2/2 sabores).
+4. O sistema calcula o preço final em tempo real de acordo com a regra configurada (Mais caro, Média ou Fixo).
+5. Clique em **Adicionar ao Pedido**. Os sabores e o valor calculado aparecem descritos na comanda e no cupom.`
       },
       {
         id: 'cad-clientes',
@@ -248,12 +281,31 @@ O sistema calcula e exibe instantaneamente o **Total Selecionado** na barra de r
       },
       {
         id: 'cad-perfis',
-        title: 'Perfis de Acesso (Cargos e Permissões)',
-        content: `Para controlar o que cada operador pode acessar:
-1. Acesse **Adm Config > Perfis de Acesso**.
-2. Crie ou edite perfis como "Caixa", "Garçom" ou "Gerente", marcando apenas as permissões autorizadas.
-3. Em **Adm Funcionários**, edite o cadastro do colaborador e associe o perfil correspondente.`
+        title: 'Gestão de Funcionários e Perfis de Acesso',
+        content: `Para gerenciar funcionários e controlar o que cada colaborador pode acessar:
+1. **Perfis de Acesso:** Em **Adm Config > Perfis de Acesso**, crie perfis como "Caixa", "Garçom" ou "Gerente" e marque apenas as permissões desejadas.
+2. **Cadastrar Funcionário:** Em **Adm Funcionários**, clique no botão **(+)** e preencha Nome, Cargo, Telefone, Endereço e Salário.
+3. **Vincular Perfil:** Selecione o Perfil de Acesso do colaborador. Ele receberá apenas as permissões autorizadas daquele cargo.
+4. **Status:** Utilize o botão de status para ativar ou desativar o acesso do funcionário ao sistema a qualquer momento.`
       }
     ]
   }
 ];
+
+// Funções auxiliares para busca direta de tópicos de ajuda
+export function findTopicById(topicId: string): ManualTopic | undefined {
+  for (const category of MANUAL_DATA) {
+    const topic = category.topics.find((t) => t.id === topicId);
+    if (topic) return topic;
+  }
+  return undefined;
+}
+
+export function findCategoryByTopicId(topicId: string): ManualCategory | undefined {
+  for (const category of MANUAL_DATA) {
+    if (category.topics.some((t) => t.id === topicId)) {
+      return category;
+    }
+  }
+  return undefined;
+}

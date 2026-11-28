@@ -12,15 +12,30 @@ import {
   Linking
 } from 'react-native';
 import { SafeIcon } from '../../components/SafeIcon';
+import { useLocalSearchParams } from 'expo-router';
 import { MANUAL_DATA, ManualCategory, ManualTopic } from '../../src/data/manualContent';
 import ScreenIdentifier from '../../src/components/ScreenIdentifier';
 import { companyService } from '../../src/services/api';
 
 export default function AjudaScreen() {
+  const params = useLocalSearchParams<{ topicId?: string; categoryId?: string }>();
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [expandedTopic, setExpandedTopic] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [supportPhone, setSupportPhone] = useState<string>('1934525192');
+
+  useEffect(() => {
+    if (params?.categoryId) {
+      setSelectedCategory(params.categoryId);
+    }
+    if (params?.topicId) {
+      setExpandedTopic(params.topicId);
+      const foundCat = MANUAL_DATA.find(c => c.topics.some(t => t.id === params.topicId));
+      if (foundCat) {
+        setSelectedCategory(foundCat.id);
+      }
+    }
+  }, [params?.topicId, params?.categoryId]);
 
   // Carrega telefone/WhatsApp atualizado dos dados da empresa
   useEffect(() => {

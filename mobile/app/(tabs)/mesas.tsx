@@ -35,6 +35,7 @@ import PixModal from '../../src/components/PixModal';
 import CashbackPromptModal from '../../src/components/CashbackPromptModal';
 import { useFocusEffect } from '@react-navigation/native';
 import { getSoftIdleCardStyle } from '../../src/utils/idleColor';
+import { ScreenHelpButton } from '../../src/components/ScreenHelpButton';
 
 interface Funcionario {
   _id: string;
@@ -1872,6 +1873,8 @@ useEffect(() => {
         </View>
 
         <View style={styles.headerButtons}>
+          <ScreenHelpButton topicId="comandas-abertura" style={{ width: 34, height: 34, borderRadius: 17 }} />
+
           <View style={styles.tooltipContainer}>
             <TouchableOpacity
               style={styles.headerButton}

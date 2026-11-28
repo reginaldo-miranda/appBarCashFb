@@ -12,12 +12,14 @@ import {
   ActivityIndicator,
   Switch,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
 // Removido: import { Ionicons } from '@expo/vector-icons';
 import { employeeService, roleService } from '../../src/services/api';
 import { useAuth } from '../../src/contexts/AuthContext';
 import ScreenIdentifier from '../../src/components/ScreenIdentifier';
 import { SafeIcon } from '../../components/SafeIcon';
+import { ScreenHelpButton } from '../../src/components/ScreenHelpButton';
 
 interface Employee {
   _id: string;
@@ -35,6 +37,9 @@ interface Employee {
 }
 
 export default function AdminFuncionariosScreen() {
+  const { width } = useWindowDimensions();
+  const numColumns = width >= 1000 ? 3 : width >= 640 ? 2 : 1;
+
   const { hasPermission } = useAuth() as any;
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
@@ -220,77 +225,90 @@ export default function AdminFuncionariosScreen() {
     (employee.telefone || '').includes(searchText)
   );
 
-  const renderEmployee = ({ item }: { item: Employee }) => (
-    <View style={styles.employeeCard}>
-      <View style={styles.employeeHeader}>
-        <Text style={styles.employeeName}>{item.nome}</Text>
-        <View style={styles.employeeActions}>
-          <TouchableOpacity
-            style={styles.editButton}
-            onPress={() => handleEditEmployee(item)}
-          >
-            <SafeIcon name="pencil" size={20} color="#2196F3" fallbackText="✎" />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.deleteButton}
-            onPress={() => handleDeleteEmployee(item)}
-          >
-            <SafeIcon name="trash" size={20} color="#f44336" fallbackText="🗑" />
-          </TouchableOpacity>
-        </View>
-      </View>
-      
-      <View style={styles.employeeInfo}>
-        <View style={styles.infoRow}>
-          <SafeIcon name="call" size={16} color="#666" fallbackText="📞" />
-          <Text style={styles.infoText}>{item.telefone || 'Não informado'}</Text>
+  const renderEmployee = ({ item }: { item: Employee }) => {
+    const initial = (item.nome || 'F').trim().charAt(0).toUpperCase();
+    return (
+      <View style={styles.employeeCard}>
+        {/* Cabeçalho do Card */}
+        <View style={styles.employeeHeader}>
+          <View style={styles.employeeHeaderLeft}>
+            <View style={styles.avatarCircle}>
+              <Text style={styles.avatarText}>{initial}</Text>
+            </View>
+            <View style={styles.employeeNameBox}>
+              <Text style={styles.employeeName} numberOfLines={1}>{item.nome}</Text>
+              <View style={styles.badgesRow}>
+                {item.role && (
+                  <View style={styles.roleBadge}>
+                    <SafeIcon name="shield-checkmark" size={11} color="#7C3AED" fallbackText="🛡" />
+                    <Text style={styles.roleBadgeText} numberOfLines={1}>{item.role.nome}</Text>
+                  </View>
+                )}
+                {(item as any).cargo && (
+                  <View style={styles.cargoBadge}>
+                    <SafeIcon name="briefcase" size={11} color="#475569" fallbackText="💼" />
+                    <Text style={styles.cargoBadgeText} numberOfLines={1}>{(item as any).cargo}</Text>
+                  </View>
+                )}
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.employeeHeaderRight}>
+            <View style={[styles.statusBadge, item.ativo ? styles.statusBadgeActive : styles.statusBadgeInactive]}>
+              <View style={[styles.statusDot, item.ativo ? styles.statusDotActive : styles.statusDotInactive]} />
+              <Text style={[styles.statusBadgeText, item.ativo ? styles.statusTextActive : styles.statusTextInactive]}>
+                {item.ativo ? 'Ativo' : 'Inativo'}
+              </Text>
+            </View>
+            <View style={styles.employeeActions}>
+              <TouchableOpacity
+                style={styles.actionBtn}
+                onPress={() => handleEditEmployee(item)}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              >
+                <SafeIcon name="pencil" size={16} color="#2563EB" fallbackText="✎" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.actionBtn, { marginLeft: 4 }]}
+                onPress={() => handleDeleteEmployee(item)}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              >
+                <SafeIcon name="trash" size={16} color="#EF4444" fallbackText="🗑" />
+              </TouchableOpacity>
+            </View>
+          </View>
         </View>
 
-        {(item as any).cargo ? (
-             <View style={styles.infoRow}>
-                <SafeIcon name="briefcase" size={16} color="#666" fallbackText="💼" />
-                <Text style={styles.infoText}>{(item as any).cargo}</Text>
-             </View>
-        ) : null}
-        
-        <View style={styles.infoRow}>
-          <SafeIcon name="location" size={16} color="#666" fallbackText="📍" />
-          <Text style={styles.infoText}>
-            {item.endereco ? `${item.endereco}, ${item.bairro}` : 'Endereço não informado'}
-          </Text>
-        </View>
-        
-        <View style={styles.infoRow}>
-          <SafeIcon name="cash" size={16} color="#666" fallbackText="💵" />
-          <Text style={styles.infoText}>
-            {item.salario ? formatCurrency(item.salario) : 'Salário não informado'}
-          </Text>
-        </View>
-        
-        <View style={styles.infoRow}>
-          <SafeIcon name="calendar" size={16} color="#666" fallbackText="📅" />
-          <Text style={styles.infoText}>
-            Admissão: {formatDate(item.dataAdmissao)}
-          </Text>
-        </View>
+        {/* Informações em 2 colunas compactas */}
+        <View style={styles.employeeInfoGrid}>
+          <View style={styles.infoCol}>
+            <View style={styles.infoRow}>
+              <SafeIcon name="call" size={14} color="#64748B" fallbackText="📞" />
+              <Text style={styles.infoText} numberOfLines={1}>{item.telefone || 'Não informado'}</Text>
+            </View>
+            <View style={styles.infoRow}>
+              <SafeIcon name="calendar" size={14} color="#64748B" fallbackText="📅" />
+              <Text style={styles.infoText} numberOfLines={1}>Adm: {formatDate(item.dataAdmissao)}</Text>
+            </View>
+          </View>
 
-        {item.role && (
-             <View style={styles.infoRow}>
-                <SafeIcon name="shield-checkmark" size={16} color="#9C27B0" fallbackText="🛡" />
-                <Text style={[styles.infoText, { color: '#9C27B0', fontWeight: 'bold' }]}>
-                    {item.role.nome}
-                </Text>
-             </View>
-        )}
+          <View style={styles.infoCol}>
+            <View style={styles.infoRow}>
+              <SafeIcon name="cash" size={14} color="#64748B" fallbackText="💵" />
+              <Text style={styles.infoText} numberOfLines={1}>{item.salario ? formatCurrency(item.salario) : 'Não informado'}</Text>
+            </View>
+            <View style={styles.infoRow}>
+              <SafeIcon name="location" size={14} color="#64748B" fallbackText="📍" />
+              <Text style={styles.infoText} numberOfLines={1}>
+                {item.endereco ? `${item.endereco}${item.bairro ? `, ${item.bairro}` : ''}` : 'Não informado'}
+              </Text>
+            </View>
+          </View>
+        </View>
       </View>
-      
-      <View style={styles.employeeStatus}>
-        <Text style={[styles.statusText, { color: item.ativo ? '#4CAF50' : '#f44336' }]}>
-          {item.ativo ? 'Ativo' : 'Inativo'}
-        </Text>
-      </View>
-    </View>
-  );
+    );
+  };
 
   if (!hasPermission('funcionarios')) {
     return (
@@ -307,88 +325,115 @@ export default function AdminFuncionariosScreen() {
   return (
     <View style={styles.container}>
       <ScreenIdentifier screenName="Admin - Funcionários" />
-      {/* Header com busca e botão adicionar */}
-      <View style={styles.header}>
-        <View style={styles.searchContainer}>
-          <View style={styles.searchIcon}>
-            <SafeIcon name="search" size={20} color="#666" fallbackText="🔎" />
-          </View>
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Buscar funcionários..."
-            value={searchText}
-            onChangeText={setSearchText}
-          />
-        </View>
-        <TouchableOpacity
-          style={styles.addButton}
-          onPress={() => {
-            resetForm();
-            loadRoles();
-            setModalVisible(true);
-          }}
-        >
-          <SafeIcon name="add" size={24} color="#fff" fallbackText="+" />
-        </TouchableOpacity>
-      </View>
-
-      {/* Lista de funcionários */}
-      {loading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#2196F3" />
-          <Text style={styles.loadingText}>Carregando funcionários...</Text>
-        </View>
-      ) : (
-        <FlatList
-          data={filteredEmployees}
-          renderItem={renderEmployee}
-          keyExtractor={(item) => String(item._id || item.id || Math.random())}
-          contentContainerStyle={[styles.listContainer, filteredEmployees.length === 0 && { flex: 1, justifyContent: 'center' }]}
-          showsVerticalScrollIndicator={false}
-          refreshing={loading}
-          onRefresh={loadEmployees}
-          ListEmptyComponent={
-            <View style={{ alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-              <SafeIcon name="people-outline" size={48} color="#ccc" fallbackText="👥" />
-              <Text style={{ fontSize: 16, color: '#666', marginTop: 16, textAlign: 'center' }}>
-                {searchText ? 'Nenhum funcionário encontrado na busca.' : 'Nenhum funcionário cadastrado.'}
-              </Text>
-              <TouchableOpacity onPress={loadEmployees} style={{ marginTop: 16, padding: 10 }}>
-                <Text style={{ color: '#2196F3', fontWeight: 'bold' }}>Tentar Novamente</Text>
-              </TouchableOpacity>
+      <View style={styles.mainContainer}>
+        {/* Header com busca e botão adicionar */}
+        <View style={styles.header}>
+          <View style={styles.searchContainer}>
+            <View style={styles.searchIcon}>
+              <SafeIcon name="search" size={20} color="#64748B" fallbackText="🔎" />
             </View>
-          }
-        />
-      )}
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Buscar funcionários..."
+              value={searchText}
+              onChangeText={setSearchText}
+              placeholderTextColor="#94A3B8"
+            />
+            {searchText.trim().length > 0 && (
+              <TouchableOpacity onPress={() => setSearchText('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <SafeIcon name="close-circle" size={18} color="#94A3B8" fallbackText="✕" />
+              </TouchableOpacity>
+            )}
+          </View>
+          <ScreenHelpButton topicId="cad-perfis" style={{ marginRight: 8 }} />
+          <TouchableOpacity
+            style={styles.addButton}
+            onPress={() => {
+              resetForm();
+              loadRoles();
+              setModalVisible(true);
+            }}
+          >
+            <SafeIcon name="add" size={24} color="#fff" fallbackText="+" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Lista de funcionários em grid responsivo */}
+        {loading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color="#2563EB" />
+            <Text style={styles.loadingText}>Carregando funcionários...</Text>
+          </View>
+        ) : (
+          <FlatList
+            key={`grid-${numColumns}`}
+            data={filteredEmployees}
+            renderItem={renderEmployee}
+            numColumns={numColumns}
+            columnWrapperStyle={numColumns > 1 ? styles.columnWrapper : undefined}
+            keyExtractor={(item) => String(item._id || item.id || Math.random())}
+            contentContainerStyle={[styles.listContainer, filteredEmployees.length === 0 && { flex: 1, justifyContent: 'center' }]}
+            showsVerticalScrollIndicator={false}
+            refreshing={loading}
+            onRefresh={loadEmployees}
+            ListEmptyComponent={
+              <View style={{ alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+                <SafeIcon name="people-outline" size={48} color="#CBD5E1" fallbackText="👥" />
+                <Text style={{ fontSize: 16, color: '#64748B', marginTop: 16, textAlign: 'center' }}>
+                  {searchText ? 'Nenhum funcionário encontrado na busca.' : 'Nenhum funcionário cadastrado.'}
+                </Text>
+                <TouchableOpacity onPress={loadEmployees} style={{ marginTop: 16, padding: 10 }}>
+                  <Text style={{ color: '#2563EB', fontWeight: 'bold' }}>Tentar Novamente</Text>
+                </TouchableOpacity>
+              </View>
+            }
+          />
+        )}
+      </View>
 
       {/* Modal de criação/edição */}
       <Modal
         visible={modalVisible}
-        animationType="slide"
-        presentationStyle="pageSheet"
+        animationType="fade"
+        transparent={true}
+        onRequestClose={() => {
+          setModalVisible(false);
+          resetForm();
+        }}
       >
-        <View style={styles.modalContainer}>
-          <View style={styles.modalHeader}>
-            <TouchableOpacity
-              onPress={() => {
-                setModalVisible(false);
-                resetForm();
-              }}
-            >
-              <Text style={styles.cancelButton}>Cancelar</Text>
-            </TouchableOpacity>
-            <Text style={styles.modalTitle}>
-              {editingEmployee ? 'Editar Funcionário' : 'Novo Funcionário'}
-            </Text>
-            <TouchableOpacity 
-              onPress={handleSaveEmployee}
-              style={{ padding: 10, backgroundColor: '#E3F2FD', borderRadius: 8 }}
-            >
-              <Text style={styles.saveButton}>Salvar</Text>
-            </TouchableOpacity>
-          </View>
+        <View style={styles.modalOverlay}>
+          <TouchableOpacity
+            style={styles.modalBackdrop}
+            activeOpacity={1}
+            onPress={() => {
+              setModalVisible(false);
+              resetForm();
+            }}
+          />
+          <View style={styles.modalContainer}>
+            <View style={styles.modalHeader}>
+              <TouchableOpacity
+                onPress={() => {
+                  setModalVisible(false);
+                  resetForm();
+                }}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Text style={styles.cancelButton}>Cancelar</Text>
+              </TouchableOpacity>
+              <Text style={styles.modalTitle}>
+                {editingEmployee ? 'Editar Funcionário' : 'Novo Funcionário'}
+              </Text>
+              <TouchableOpacity 
+                onPress={handleSaveEmployee}
+                style={styles.saveBtnBox}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Text style={styles.saveButton}>Salvar</Text>
+              </TouchableOpacity>
+            </View>
 
-          <ScrollView style={styles.modalContent} keyboardShouldPersistTaps="handled">
+            <ScrollView style={styles.modalContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <View style={styles.formGroup}>
               <Text style={styles.label}>Nome *</Text>
               <TextInput
@@ -530,115 +575,352 @@ export default function AdminFuncionariosScreen() {
             </View>
           </ScrollView>
         </View>
-      </Modal>
-    </View>
+      </View>
+    </Modal>
+  </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#F8FAFC',
+  },
+  mainContainer: {
+    flex: 1,
+    maxWidth: 1200,
+    width: '100%',
+    alignSelf: 'center',
   },
   header: {
     flexDirection: 'row',
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     backgroundColor: '#fff',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    borderBottomColor: '#E2E8F0',
   },
   searchContainer: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f5f5f5',
-    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 10,
     paddingHorizontal: 12,
     marginRight: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   searchIcon: {
     marginRight: 8,
   },
   searchInput: {
     flex: 1,
-    paddingVertical: 12,
-    fontSize: 16,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: '#0F172A',
   },
   addButton: {
-    backgroundColor: '#2196F3',
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    backgroundColor: '#2563EB',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+    elevation: 3,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    padding: 32,
   },
   loadingText: {
-    marginTop: 16,
-    fontSize: 16,
-    color: '#666',
+    marginTop: 12,
+    fontSize: 14,
+    color: '#64748B',
   },
   listContainer: {
-    padding: 16,
+    padding: 12,
+    paddingBottom: 24,
+  },
+  columnWrapper: {
+    gap: 12,
   },
   employeeCard: {
+    flex: 1,
     backgroundColor: '#fff',
     borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-    elevation: 2,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    shadowOpacity: 0.05,
+    shadowRadius: 3,
+    elevation: 2,
   },
   employeeHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+    paddingBottom: 8,
+  },
+  employeeHeaderLeft: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
+    flex: 1,
+    marginRight: 8,
+  },
+  avatarCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  avatarText: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#2563EB',
+  },
+  employeeNameBox: {
+    flex: 1,
   },
   employeeName: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#333',
-    flex: 1,
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  badgesRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 4,
+    marginTop: 3,
+  },
+  roleBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: '#F5F3FF',
+    borderColor: '#DDD6FE',
+    borderWidth: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6,
+  },
+  roleBadgeText: {
+    fontSize: 11,
+    color: '#7C3AED',
+    fontWeight: '700',
+  },
+  cargoBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: '#F8FAFC',
+    borderColor: '#E2E8F0',
+    borderWidth: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6,
+  },
+  cargoBadgeText: {
+    fontSize: 11,
+    color: '#475569',
+    fontWeight: '600',
+  },
+  employeeHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 12,
+  },
+  statusBadgeActive: {
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+  },
+  statusBadgeInactive: {
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  statusDotActive: {
+    backgroundColor: '#16A34A',
+  },
+  statusDotInactive: {
+    backgroundColor: '#DC2626',
+  },
+  statusBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  statusTextActive: {
+    color: '#16A34A',
+  },
+  statusTextInactive: {
+    color: '#DC2626',
   },
   employeeActions: {
     flexDirection: 'row',
+    alignItems: 'center',
+    marginLeft: 4,
   },
-  editButton: {
-    padding: 8,
-    marginRight: 8,
+  actionBtn: {
+    padding: 6,
+    borderRadius: 6,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
-  deleteButton: {
-    padding: 8,
+  employeeInfoGrid: {
+    flexDirection: 'row',
+    gap: 8,
   },
-  employeeInfo: {
-    marginBottom: 12,
+  infoCol: {
+    flex: 1,
+    gap: 6,
   },
   infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 8,
+    gap: 6,
   },
   infoText: {
-    fontSize: 14,
-    color: '#666',
-    marginLeft: 8,
+    fontSize: 12,
+    color: '#475569',
     flex: 1,
   },
-  employeeStatus: {
-    alignItems: 'flex-end',
+
+  // Modal Centralizado
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
   },
-  statusText: {
+  modalBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  modalContainer: {
+    width: '100%',
+    maxWidth: 540,
+    maxHeight: '90%',
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.2,
+    shadowRadius: 16,
+    elevation: 10,
+    display: 'flex',
+    flexDirection: 'column',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+    backgroundColor: '#fff',
+  },
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  cancelButton: {
     fontSize: 14,
+    color: '#64748B',
     fontWeight: '500',
+  },
+  saveBtnBox: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    backgroundColor: '#2563EB',
+    borderRadius: 8,
+  },
+  saveButton: {
+    fontSize: 13,
+    color: '#fff',
+    fontWeight: '700',
+  },
+  modalContent: {
+    padding: 16,
+  },
+  formGroup: {
+    marginBottom: 14,
+  },
+  label: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#334155',
+    marginBottom: 6,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    backgroundColor: '#fff',
+    color: '#0F172A',
+  },
+  row: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  halfWidth: {
+    flex: 1,
+  },
+  switchContainer: {
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  switchRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 8,
   },
   accessDenied: {
     flex: 1,
@@ -647,79 +929,15 @@ const styles = StyleSheet.create({
     padding: 32,
   },
   accessDeniedText: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#666',
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#334155',
     marginTop: 16,
   },
   accessDeniedSubtext: {
-    fontSize: 16,
-    color: '#888',
+    fontSize: 14,
+    color: '#64748B',
     textAlign: 'center',
     marginTop: 8,
-  },
-  modalContainer: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#333',
-  },
-  cancelButton: {
-    fontSize: 16,
-    color: '#666',
-  },
-  saveButton: {
-    fontSize: 16,
-    color: '#2196F3',
-    fontWeight: '600',
-  },
-  modalContent: {
-    flex: 1,
-    padding: 16,
-  },
-  formGroup: {
-    marginBottom: 16,
-  },
-  label: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#333',
-    marginBottom: 8,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    fontSize: 16,
-    backgroundColor: '#fff',
-  },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  halfWidth: {
-    width: '48%',
-  },
-  switchContainer: {
-    marginTop: 16,
-  },
-  switchRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 12,
   },
 });
