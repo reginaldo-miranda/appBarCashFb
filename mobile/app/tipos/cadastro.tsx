@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -11,7 +11,7 @@ import {
   Switch,
   Platform,
 } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { typeService } from '../../src/services/api';
@@ -27,6 +27,7 @@ export default function CadastroTipoScreen() {
   const params = useLocalSearchParams();
   const typeId = params?.id ? Number(params.id) : undefined;
   const isEditing = !!typeId;
+
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(false);
   const [formData, setFormData] = useState<TypeFormData>({
@@ -34,39 +35,36 @@ export default function CadastroTipoScreen() {
     descricao: '',
     ativo: true,
   });
-  const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
+  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const showMessage = (type: 'success' | 'error', text: string) => {
     setMessage({ type, text });
-    
+
     // Feedback explícito para Web
     if (Platform.OS === 'web' && type === 'success') {
-        setTimeout(() => {
-             alert(text);
-             router.back();
-        }, 100);
-        return;
+      setTimeout(() => {
+        alert(text);
+        router.back();
+      }, 100);
+      return;
     }
 
     if (type === 'success') {
-        setTimeout(() => {
-            router.back();
-        }, 1500);
+      setTimeout(() => {
+        router.back();
+      }, 1500);
     } else {
-        setTimeout(() => setMessage(null), 4000);
+      setTimeout(() => setMessage(null), 4000);
     }
   };
 
-  React.useEffect(() => {
-
+  useEffect(() => {
     const loadType = async () => {
       if (!isEditing || !typeId) return;
       try {
         setInitialLoading(true);
-        setInitialLoading(true);
-        // Strategy change: use getAll + find (more robust as confirmed in Unidades)
         const allTypes = await typeService.getAll();
-        
+
         let typeList: any[] = [];
         if (Array.isArray(allTypes)) {
           typeList = allTypes;
@@ -75,7 +73,7 @@ export default function CadastroTipoScreen() {
         }
 
         const foundType = typeList.find((t: any) => Number(t.id) === Number(typeId));
-        
+
         if (foundType) {
           setFormData({
             nome: foundType.nome || '',
@@ -83,7 +81,7 @@ export default function CadastroTipoScreen() {
             ativo: foundType.ativo ?? true,
           });
         } else {
-             console.warn(`Tipo ID ${typeId} não encontrado na lista.`);
+          console.warn(`Tipo ID ${typeId} não encontrado.`);
         }
       } catch (error) {
         console.error('Erro ao carregar tipo:', error);
@@ -94,11 +92,12 @@ export default function CadastroTipoScreen() {
     };
     loadType();
   }, [typeId]);
+
   // Verificar permissão
   if (!hasPermission('produtos')) {
     return (
       <View style={styles.accessDenied}>
-        <Ionicons name="lock-closed" size={64} color="#666" />
+        <Ionicons name="lock-closed" size={64} color="#64748B" />
         <Text style={styles.accessDeniedText}>Acesso Negado</Text>
         <Text style={styles.accessDeniedSubtext}>
           Você não tem permissão para acessar esta tela
@@ -145,96 +144,144 @@ export default function CadastroTipoScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Header */}
+      {/* Oculta o cabeçalho padrão para não duplicar */}
+      <Stack.Screen options={{ headerShown: false }} />
+
+      {/* Header Dark Slate */}
       <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.back()}
-        >
-          <Ionicons name="arrow-back" size={24} color="#fff" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{isEditing ? 'Editar Tipo' : 'Cadastrar Tipo'}</Text>
-        <View style={styles.headerSpacer} />
-      </View>
-
-      {message && (
-        <View style={[styles.messageBanner, message.type === 'error' ? styles.errorBanner : styles.successBanner]}>
-          <Text style={styles.messageText}>{message.text}</Text>
-        </View>
-      )}
-
-      {initialLoading && (
-        <View style={{ padding: 16 }}>
-          <ActivityIndicator size="large" color="#FF9800" />
-          <Text style={{ marginTop: 8, color: '#666', textAlign: 'center' }}>Carregando tipo...</Text>
-        </View>
-      )}
-      <ScrollView style={styles.content}>
-        <View style={styles.form}>
-          {/* Nome */}
-          <View style={styles.formGroup}>
-            <Text style={styles.label}>Nome do Tipo *</Text>
-            <TextInput
-              style={styles.input}
-              value={formData.nome}
-              onChangeText={(text) => updateFormData('nome', text)}
-              placeholder="Ex: Gelado, Quente, Especial, Promocional"
-              placeholderTextColor="#999"
-            />
-          </View>
-
-          {/* Descrição */}
-          <View style={styles.formGroup}>
-            <Text style={styles.label}>Descrição</Text>
-            <TextInput
-              style={[styles.input, styles.textArea]}
-              value={formData.descricao}
-              onChangeText={(text) => updateFormData('descricao', text)}
-              placeholder="Descrição opcional do tipo"
-              placeholderTextColor="#999"
-              multiline
-              numberOfLines={3}
-              textAlignVertical="top"
-            />
-          </View>
-
-          {/* Status Ativo */}
-          <View style={styles.formGroup}>
-            <View style={styles.switchContainer}>
-              <View style={styles.switchInfo}>
-                <Text style={styles.label}>Tipo Ativo</Text>
-                <Text style={styles.switchDescription}>
-                  Tipos ativos aparecem na listagem de produtos
-                </Text>
-              </View>
-              <Switch
-                value={formData.ativo}
-                onValueChange={(value) => updateFormData('ativo', value)}
-                trackColor={{ false: '#ccc', true: '#4CAF50' }}
-                thumbColor={formData.ativo ? '#fff' : '#f4f3f4'}
-              />
+        <View style={styles.headerInner}>
+          <View style={styles.headerLeft}>
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={() => router.back()}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
+            </TouchableOpacity>
+            <View>
+              <Text style={styles.headerTitle}>
+                {isEditing ? 'Editar Tipo' : 'Cadastrar Tipo'}
+              </Text>
+              <Text style={styles.headerSubtitle}>
+                {isEditing ? 'Atualize as informações do tipo' : 'Defina as informações do novo tipo'}
+              </Text>
             </View>
           </View>
         </View>
-      </ScrollView>
-
-      {/* Botão Salvar */}
-      <View style={styles.footer}>
-        <TouchableOpacity
-          style={[styles.saveButton, loading && styles.saveButtonDisabled]}
-          onPress={handleSave}
-          disabled={loading}
-        >
-          {loading ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <>
-              <Ionicons name="save" size={20} color="#fff" />
-              <Text style={styles.saveButtonText}>{isEditing ? 'Atualizar Tipo' : 'Salvar Tipo'}</Text>
-            </>
-          )}
-        </TouchableOpacity>
       </View>
+
+      <ScrollView
+        style={styles.scrollArea}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.formCard}>
+          {message && (
+            <View
+              style={[
+                styles.messageBanner,
+                message.type === 'error' ? styles.errorBanner : styles.successBanner,
+              ]}
+            >
+              <Ionicons
+                name={message.type === 'error' ? 'alert-circle' : 'checkmark-circle'}
+                size={18}
+                color={message.type === 'error' ? '#DC2626' : '#16A34A'}
+              />
+              <Text
+                style={[
+                  styles.messageText,
+                  { color: message.type === 'error' ? '#991B1B' : '#166534' },
+                ]}
+              >
+                {message.text}
+              </Text>
+            </View>
+          )}
+
+          {initialLoading ? (
+            <View style={styles.loadingBox}>
+              <ActivityIndicator size="large" color="#2563EB" />
+              <Text style={styles.loadingText}>Carregando dados do tipo...</Text>
+            </View>
+          ) : (
+            <View style={styles.form}>
+              {/* Nome */}
+              <View style={styles.formGroup}>
+                <Text style={styles.label}>Nome do Tipo *</Text>
+                <TextInput
+                  style={styles.input}
+                  value={formData.nome}
+                  onChangeText={(text) => updateFormData('nome', text)}
+                  placeholder="Ex: Importado, Nacional, Artesanal..."
+                  placeholderTextColor="#94A3B8"
+                  editable={!loading}
+                />
+              </View>
+
+              {/* Descrição */}
+              <View style={styles.formGroup}>
+                <Text style={styles.label}>Descrição (Opcional)</Text>
+                <TextInput
+                  style={[styles.input, styles.textArea]}
+                  value={formData.descricao}
+                  onChangeText={(text) => updateFormData('descricao', text)}
+                  placeholder="Descrição opcional do tipo de produto"
+                  placeholderTextColor="#94A3B8"
+                  multiline
+                  numberOfLines={3}
+                  textAlignVertical="top"
+                  editable={!loading}
+                />
+              </View>
+
+              {/* Status Ativo */}
+              <View style={styles.switchContainer}>
+                <View style={styles.switchInfo}>
+                  <Text style={styles.switchTitle}>Tipo Ativo</Text>
+                  <Text style={styles.switchDescription}>
+                    Tipos ativos ficam disponíveis para associação a produtos
+                  </Text>
+                </View>
+                <Switch
+                  value={formData.ativo}
+                  onValueChange={(value) => updateFormData('ativo', value)}
+                  trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
+                  thumbColor={formData.ativo ? '#2563EB' : '#F1F5F9'}
+                />
+              </View>
+
+              {/* Botões */}
+              <View style={styles.actionButtons}>
+                <TouchableOpacity
+                  style={styles.cancelButton}
+                  onPress={() => router.back()}
+                  disabled={loading}
+                >
+                  <Text style={styles.cancelButtonText}>Cancelar</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.saveButton, loading && styles.saveButtonDisabled]}
+                  onPress={handleSave}
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
+                      <Text style={styles.saveButtonText}>
+                        {isEditing ? 'Atualizar Tipo' : 'Salvar Tipo'}
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+        </View>
+      </ScrollView>
     </View>
   );
 }
@@ -242,142 +289,196 @@ export default function CadastroTipoScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#F8FAFC',
   },
   header: {
-    backgroundColor: '#FF9800',
+    backgroundColor: '#1E293B',
+    paddingTop: Platform.OS === 'web' ? 14 : 46,
+    paddingBottom: 14,
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#334155',
+  },
+  headerInner: {
+    maxWidth: 640,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: 50,
-    paddingBottom: 16,
-    paddingHorizontal: 16,
+    gap: 12,
   },
   backButton: {
-    padding: 8,
+    padding: 6,
+    borderRadius: 8,
+    backgroundColor: '#334155',
   },
   headerTitle: {
-    flex: 1,
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#fff',
-    textAlign: 'center',
-    marginRight: 40,
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
-  headerSpacer: {
-    width: 40,
+  headerSubtitle: {
+    fontSize: 12,
+    color: '#94A3B8',
+    marginTop: 1,
   },
-  content: {
+  scrollArea: {
     flex: 1,
+  },
+  scrollContent: {
+    padding: 16,
+    alignItems: 'center',
+  },
+  formCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 20,
+    width: '100%',
+    maxWidth: 640,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  loadingBox: {
+    padding: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  loadingText: {
+    fontSize: 14,
+    color: '#64748B',
   },
   form: {
-    padding: 20,
+    gap: 16,
   },
   formGroup: {
-    marginBottom: 20,
+    gap: 6,
   },
   label: {
-    fontSize: 16,
+    fontSize: 13,
     fontWeight: '600',
-    color: '#333',
-    marginBottom: 8,
+    color: '#334155',
   },
   input: {
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: '#CBD5E1',
     borderRadius: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 16,
-    backgroundColor: '#fff',
-    color: '#333',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    backgroundColor: '#F8FAFC',
+    color: '#0F172A',
   },
   textArea: {
-    height: 80,
+    minHeight: 80,
     textAlignVertical: 'top',
   },
   switchContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#fff',
-    padding: 16,
+    backgroundColor: '#F8FAFC',
+    padding: 14,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: '#E2E8F0',
+    marginTop: 4,
   },
   switchInfo: {
     flex: 1,
     marginRight: 16,
   },
-  switchDescription: {
+  switchTitle: {
     fontSize: 14,
-    color: '#666',
-    marginTop: 4,
+    fontWeight: '600',
+    color: '#1E293B',
   },
-  footer: {
-    padding: 20,
-    backgroundColor: '#fff',
-    borderTopWidth: 1,
-    borderTopColor: '#e0e0e0',
+  switchDescription: {
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  actionButtons: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 12,
+  },
+  cancelButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+  },
+  cancelButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#475569',
   },
   saveButton: {
-    backgroundColor: '#4CAF50',
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 16,
+    gap: 6,
+    backgroundColor: '#2563EB',
+    paddingHorizontal: 18,
+    paddingVertical: 10,
     borderRadius: 8,
   },
   saveButtonDisabled: {
-    backgroundColor: '#ccc',
+    backgroundColor: '#93C5FD',
   },
   saveButtonText: {
-    color: '#fff',
-    fontSize: 16,
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  messageBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 8,
+    marginBottom: 16,
+  },
+  successBanner: {
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+  },
+  errorBanner: {
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  messageText: {
+    fontSize: 13,
     fontWeight: '600',
-    marginLeft: 8,
   },
   accessDenied: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 32,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#F8FAFC',
+    gap: 8,
   },
   accessDeniedText: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#666',
-    marginTop: 16,
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#1E293B',
   },
   accessDeniedSubtext: {
-    fontSize: 16,
-    color: '#888',
+    fontSize: 14,
+    color: '#64748B',
     textAlign: 'center',
-    marginTop: 8,
-  },
-
-  messageBanner: {
-    padding: 15,
-    margin: 16,
-    marginBottom: 0,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  successBanner: {
-    backgroundColor: '#E8F5E8',
-    borderWidth: 1,
-    borderColor: '#4CAF50',
-  },
-  errorBanner: {
-    backgroundColor: '#FFEBEE',
-    borderWidth: 1,
-    borderColor: '#F44336',
-  },
-  messageText: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#333',
   },
 });

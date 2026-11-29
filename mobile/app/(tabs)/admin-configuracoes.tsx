@@ -1908,210 +1908,688 @@ export default function AdminConfiguracoesScreen() {
         presentationStyle="pageSheet"
         onRequestClose={() => setCompanyModalVisible(false)}
       >
-        <View style={styles.modalContainer}>
-           <View style={styles.modalHeader}>
-            <TouchableOpacity onPress={() => setCompanyModalVisible(false)}>
-              <Text style={styles.cancelButton}>Voltar</Text>
-            </TouchableOpacity>
-            <Text style={styles.modalTitle}>Dados da Empresa</Text>
-            <TouchableOpacity onPress={handleSaveCompany}>
-              <Text style={styles.saveButton}>Salvar</Text>
-            </TouchableOpacity>
+        <View style={styles.companyModalContainer}>
+          {/* Cabeçalho Dark Slate */}
+          <View style={styles.companyModalHeader}>
+            <View style={styles.companyHeaderInner}>
+              <View style={styles.companyHeaderLeft}>
+                <TouchableOpacity
+                  onPress={() => setCompanyModalVisible(false)}
+                  style={styles.companyBackBtn}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                  <SafeIcon name="arrow-back" size={20} color="#FFFFFF" fallbackText="←" />
+                </TouchableOpacity>
+                <View>
+                  <Text style={styles.companyHeaderTitle}>Dados da Empresa</Text>
+                  <Text style={styles.companyHeaderSubtitle}>
+                    Informações cadastrais, fiscais e de cobrança
+                  </Text>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                onPress={handleSaveCompany}
+                disabled={loadingCompany}
+                style={[styles.companySaveBtn, loadingCompany && { opacity: 0.7 }]}
+                activeOpacity={0.8}
+              >
+                {loadingCompany ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <SafeIcon name="checkmark-circle" size={16} color="#FFFFFF" fallbackText="✓" />
+                    <Text style={styles.companySaveBtnText}>Salvar Alterações</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
           </View>
 
-          <ScrollView style={styles.modalContent}>
-            <Text style={styles.sectionHeader}>1. Identificação</Text>
-            <SimpleInput error={!companyData.razaoSocial || String(companyData.razaoSocial).trim() === ''} label="Razão Social *" value={companyData.razaoSocial} onChangeText={(t: string) => setCompanyData({...companyData, razaoSocial: t})} />
-            <SimpleInput error={!companyData.nomeFantasia || String(companyData.nomeFantasia).trim() === ''} label="Nome Fantasia *" value={companyData.nomeFantasia} onChangeText={(t: string) => setCompanyData({...companyData, nomeFantasia: t})} />
-            <View style={{ marginBottom: 16 }}>
-                <Text style={styles.inputLabel}>CNPJ *</Text>
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                    <View style={{ flex: 1 }}>
-                        <TextInput 
-                            style={[styles.inputField, (!companyData.cnpj || String(companyData.cnpj).trim() === '') && { borderColor: 'red', borderWidth: 1 }]}
-                            value={companyData.cnpj} 
-                            onChangeText={(t) => setCompanyData({...companyData, cnpj: t.toUpperCase()})} 
-                            keyboardType="default"
-                            autoCapitalize="characters"
-                            placeholder="00.000.000/0000-00"
-                            maxLength={18}
-                        />
-                    </View>
-                    {Platform.OS === 'web' ? (
-                        // Solução Web: Botão HTML Nativo para garantir clique no Modal
+          <ScrollView
+            style={{ flex: 1, backgroundColor: '#F8FAFC' }}
+            contentContainerStyle={styles.companyScrollContent}
+            keyboardShouldPersistTaps="handled"
+          >
+            <View style={styles.companyFormWrapper}>
+
+              {/* CARD 1: Identificação */}
+              <View style={styles.companyCard}>
+                <View style={styles.companyCardHeader}>
+                  <View style={[styles.companyIconBox, { backgroundColor: '#EFF6FF' }]}>
+                    <SafeIcon name="business" size={18} color="#2563EB" fallbackText="🏢" />
+                  </View>
+                  <Text style={styles.companyCardTitle}>1. Identificação da Empresa</Text>
+                </View>
+
+                <View style={styles.companyGridRow}>
+                  <CompanyField
+                    error={!companyData.razaoSocial || String(companyData.razaoSocial).trim() === ''}
+                    label="Razão Social *"
+                    value={companyData.razaoSocial}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, razaoSocial: t })}
+                    placeholder="Ex: Minha Empresa LTDA"
+                  />
+                  <CompanyField
+                    error={!companyData.nomeFantasia || String(companyData.nomeFantasia).trim() === ''}
+                    label="Nome Fantasia *"
+                    value={companyData.nomeFantasia}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, nomeFantasia: t })}
+                    placeholder="Ex: Bar & Restaurante Cash"
+                  />
+                </View>
+
+                <View style={styles.companyGridRow}>
+                  <View style={{ flex: 1.5, minWidth: 200, marginBottom: 10 }}>
+                    <Text style={styles.companyInputLabel}>CNPJ *</Text>
+                    <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+                      <TextInput
+                        style={[
+                          styles.companyInputField,
+                          { flex: 1 },
+                          (!companyData.cnpj || String(companyData.cnpj).trim() === '') && {
+                            borderColor: '#EF4444',
+                            borderWidth: 1.5,
+                            backgroundColor: '#FEF2F2',
+                          },
+                        ]}
+                        value={companyData.cnpj}
+                        onChangeText={(t) => setCompanyData({ ...companyData, cnpj: t.toUpperCase() })}
+                        autoCapitalize="characters"
+                        placeholder="00.000.000/0000-00"
+                        placeholderTextColor="#94A3B8"
+                        maxLength={18}
+                      />
+                      {Platform.OS === 'web' ? (
                         // @ts-ignore
-                        <button 
-                            onClick={(e) => { e.preventDefault(); handleBuscaCnpj(); }}
-                            style={{ 
-                                marginLeft: 4, 
-                                width: 50, 
-                                height: 50, 
-                                backgroundColor: '#4CAF50', 
-                                border: 'none', 
-                                borderRadius: 8, 
-                                cursor: 'pointer',
-                                display: 'flex',
-                                justifyContent: 'center',
-                                alignItems: 'center',
-                                zIndex: 99999
-                            }}
+                        <button
+                          onClick={(e) => { e.preventDefault(); handleBuscaCnpj(); }}
+                          title="Consultar CNPJ na Receita"
+                          style={{
+                            width: 42,
+                            height: 40,
+                            backgroundColor: '#059669',
+                            border: 'none',
+                            borderRadius: 8,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                          }}
                         >
-                            <div style={{ pointerEvents: 'none', display: 'flex' }}>
-                                <SafeIcon name="search" size={20} color="#fff" fallbackText="🔍" />
-                            </div>
+                          <div style={{ pointerEvents: 'none', display: 'flex' }}>
+                            <SafeIcon name="search" size={18} color="#fff" fallbackText="🔍" />
+                          </div>
                         </button>
-
-                    ) : (
-                        // Solução Native: TouchableOpacity padrão
-                        <TouchableOpacity 
-                            style={{ 
-                                backgroundColor: '#4CAF50', 
-                                justifyContent: 'center', 
-                                alignItems: 'center', 
-                                borderRadius: 8,
-                                width: 50,
-                                height: 50,
-                                marginLeft: 4
-                            }}
-                            onPress={handleBuscaCnpj}
+                      ) : (
+                        <TouchableOpacity
+                          style={{
+                            backgroundColor: '#059669',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            borderRadius: 8,
+                            width: 42,
+                            height: 40,
+                          }}
+                          onPress={handleBuscaCnpj}
                         >
-                            <SafeIcon name="search" size={20} color="#fff" fallbackText="🔍" />
+                          <SafeIcon name="search" size={18} color="#fff" fallbackText="🔍" />
                         </TouchableOpacity>
-                    )}
-
-
-
-
-                </View>
-            </View>
-
-            <SimpleInput label="Inscrição Estadual" value={companyData.inscricaoEstadual} onChangeText={(t: string) => setCompanyData({...companyData, inscricaoEstadual: t})} placeholder="Isento se vazio" />
-            <SimpleInput label="Inscrição Municipal" value={companyData.inscricaoMunicipal} onChangeText={(t: string) => setCompanyData({...companyData, inscricaoMunicipal: t})} />
-
-            <Text style={styles.sectionHeader}>2. Endereço Fiscal</Text>
-            <View style={{ marginBottom: 12 }}>
-                <Text style={styles.inputLabel}>CEP *</Text>
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                    <View style={{ flex: 1 }}>
-                        <TextInput 
- 
-                            style={[styles.inputField, (!companyData.cep || String(companyData.cep).trim() === '') && { borderColor: 'red', borderWidth: 1 }]}
-                            value={companyData.cep} 
-                            onChangeText={(t) => setCompanyData({...companyData, cep: t})} 
-                            keyboardType="numeric"
-                            placeholder="00000-000"
-                            maxLength={9}
-                        />
+                      )}
                     </View>
-                    <TouchableOpacity 
-                        style={{ backgroundColor: '#2196F3', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, borderRadius: 8 }}
-                        onPress={() => fetchAddressByCep(companyData.cep || '')}
-                    >
-                         <SafeIcon name="search" size={20} color="#fff" fallbackText="🔍" />
-                    </TouchableOpacity>
+                  </View>
+
+                  <CompanyField
+                    label="Inscrição Estadual"
+                    value={companyData.inscricaoEstadual}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, inscricaoEstadual: t })}
+                    placeholder="Isento se vazio"
+                  />
+
+                  <CompanyField
+                    label="Inscrição Municipal"
+                    value={companyData.inscricaoMunicipal}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, inscricaoMunicipal: t })}
+                    placeholder="Número ou Isento"
+                  />
                 </View>
-            </View>
-            <SimpleInput error={!companyData.logradouro || String(companyData.logradouro).trim() === ''} label="Logradouro *" value={companyData.logradouro} onChangeText={(t: string) => setCompanyData({...companyData, logradouro: t})} />
-            <View style={{flexDirection: 'row', gap: 10}}>
-                <View style={{flex: 1}}><SimpleInput error={!companyData.numero || String(companyData.numero).trim() === ''} label="Número *" value={companyData.numero} onChangeText={(t: string) => setCompanyData({...companyData, numero: t})} /></View>
-                <View style={{flex: 2}}><SimpleInput error={!companyData.bairro || String(companyData.bairro).trim() === ''} label="Bairro *" value={companyData.bairro} onChangeText={(t: string) => setCompanyData({...companyData, bairro: t})} /></View>
-            </View>
-            <SimpleInput label="Complemento" value={companyData.complemento} onChangeText={(t: string) => setCompanyData({...companyData, complemento: t})} />
-            <View style={{flexDirection: 'row', gap: 10}}>
-                <View style={{flex: 2}}><SimpleInput error={!companyData.cidade || String(companyData.cidade).trim() === ''} label="Cidade *" value={companyData.cidade} onChangeText={(t: string) => setCompanyData({...companyData, cidade: t})} /></View>
-                <View style={{flex: 1}}><SimpleInput error={!companyData.uf || String(companyData.uf).trim() === ''} label="UF *" value={companyData.uf} onChangeText={(t: string) => setCompanyData({...companyData, uf: t})} maxLength={2} /></View>
-            </View>
-            <SimpleInput error={!companyData.ibge || String(companyData.ibge).trim() === ''} label="Cód. Município IBGE *" value={companyData.ibge} onChangeText={(t: string) => setCompanyData({...companyData, ibge: t})} keyboardType="numeric" />
+              </View>
 
+              {/* CARD 2: Endereço Fiscal */}
+              <View style={styles.companyCard}>
+                <View style={styles.companyCardHeader}>
+                  <View style={[styles.companyIconBox, { backgroundColor: '#ECFDF5' }]}>
+                    <SafeIcon name="location" size={18} color="#059669" fallbackText="📍" />
+                  </View>
+                  <Text style={styles.companyCardTitle}>2. Endereço Fiscal</Text>
+                </View>
 
-            <Text style={styles.sectionHeader}>3. Contato</Text>
-            <SimpleInput label="Telefone Principal" value={companyData.telefone} onChangeText={(t: string) => setCompanyData({...companyData, telefone: t})} keyboardType="phone-pad" />
-            <SimpleInput label="Email Principal" value={companyData.email} onChangeText={(t: string) => setCompanyData({...companyData, email: t})} keyboardType="email-address" />
-            <SimpleInput label="WhatsApp (Opcional)" value={companyData.whatsapp} onChangeText={(t: string) => setCompanyData({...companyData, whatsapp: t})} keyboardType="phone-pad" />
+                <View style={styles.companyGridRow}>
+                  <View style={{ flex: 1, minWidth: 160, marginBottom: 10 }}>
+                    <Text style={styles.companyInputLabel}>CEP *</Text>
+                    <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+                      <TextInput
+                        style={[
+                          styles.companyInputField,
+                          { flex: 1 },
+                          (!companyData.cep || String(companyData.cep).trim() === '') && {
+                            borderColor: '#EF4444',
+                            borderWidth: 1.5,
+                            backgroundColor: '#FEF2F2',
+                          },
+                        ]}
+                        value={companyData.cep}
+                        onChangeText={(t) => setCompanyData({ ...companyData, cep: t })}
+                        keyboardType="numeric"
+                        placeholder="00000-000"
+                        placeholderTextColor="#94A3B8"
+                        maxLength={9}
+                      />
+                      <TouchableOpacity
+                        style={{
+                          backgroundColor: '#2563EB',
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                          borderRadius: 8,
+                          width: 42,
+                          height: 40,
+                        }}
+                        onPress={() => fetchAddressByCep(companyData.cep || '')}
+                      >
+                        <SafeIcon name="search" size={18} color="#fff" fallbackText="🔍" />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
 
-            <Text style={styles.sectionHeader}>4. Dados Fiscais (NFC-e)</Text>
-            <Text style={styles.inputLabel}>Regime Tributário</Text>
-             <View style={styles.radioGroup}>
-                {[
-                  { value: 'simples_nacional', label: 'SIMPLES NACIONAL' },
-                  { value: 'simples_nacional_mei', label: 'MEI' },
-                  { value: 'lucro_presumido', label: 'LUCRO PRESUMIDO' },
-                  { value: 'lucro_real', label: 'LUCRO REAL' },
-                ].map(({ value: opt, label }) => (
-                    <TouchableOpacity key={opt} style={[styles.radioBtn, companyData.regimeTributario === opt && styles.radioBtnSelected]} onPress={() => setCompanyData({...companyData, regimeTributario: opt})}>
-                        <Text style={[styles.radioText, companyData.regimeTributario === opt && styles.radioTextSelected]}>{label}</Text>
-                    </TouchableOpacity>
-                ))}
+                  <CompanyField
+                    flex={2}
+                    error={!companyData.logradouro || String(companyData.logradouro).trim() === ''}
+                    label="Logradouro *"
+                    value={companyData.logradouro}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, logradouro: t })}
+                    placeholder="Rua, Av, Travessa..."
+                  />
+
+                  <CompanyField
+                    flex={0.8}
+                    error={!companyData.numero || String(companyData.numero).trim() === ''}
+                    label="Número *"
+                    value={companyData.numero}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, numero: t })}
+                    placeholder="Ex: 123"
+                  />
+                </View>
+
+                <View style={styles.companyGridRow}>
+                  <CompanyField
+                    flex={1.2}
+                    error={!companyData.bairro || String(companyData.bairro).trim() === ''}
+                    label="Bairro *"
+                    value={companyData.bairro}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, bairro: t })}
+                    placeholder="Bairro"
+                  />
+
+                  <CompanyField
+                    flex={1}
+                    label="Complemento"
+                    value={companyData.complemento}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, complemento: t })}
+                    placeholder="Sala, Andar, Galpão..."
+                  />
+
+                  <CompanyField
+                    flex={1.2}
+                    error={!companyData.cidade || String(companyData.cidade).trim() === ''}
+                    label="Cidade *"
+                    value={companyData.cidade}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, cidade: t })}
+                    placeholder="Cidade"
+                  />
+
+                  <CompanyField
+                    flex={0.5}
+                    error={!companyData.uf || String(companyData.uf).trim() === ''}
+                    label="UF *"
+                    value={companyData.uf}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, uf: t })}
+                    maxLength={2}
+                    placeholder="SP"
+                  />
+
+                  <CompanyField
+                    flex={0.9}
+                    error={!companyData.ibge || String(companyData.ibge).trim() === ''}
+                    label="Cód. IBGE *"
+                    value={companyData.ibge}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, ibge: t })}
+                    keyboardType="numeric"
+                    placeholder="7 dígitos"
+                  />
+                </View>
+              </View>
+
+              {/* CARD 3: Contatos */}
+              <View style={styles.companyCard}>
+                <View style={styles.companyCardHeader}>
+                  <View style={[styles.companyIconBox, { backgroundColor: '#F0FDF4' }]}>
+                    <SafeIcon name="call" size={18} color="#16A34A" fallbackText="📞" />
+                  </View>
+                  <Text style={styles.companyCardTitle}>3. Contatos</Text>
+                </View>
+
+                <View style={styles.companyGridRow}>
+                  <CompanyField
+                    label="Telefone Principal"
+                    value={companyData.telefone}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, telefone: t })}
+                    keyboardType="phone-pad"
+                    placeholder="(11) 3333-0000"
+                  />
+
+                  <CompanyField
+                    flex={1.2}
+                    label="Email Principal"
+                    value={companyData.email}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, email: t })}
+                    keyboardType="email-address"
+                    placeholder="contato@empresa.com"
+                  />
+
+                  <CompanyField
+                    label="WhatsApp (Opcional)"
+                    value={companyData.whatsapp}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, whatsapp: t })}
+                    keyboardType="phone-pad"
+                    placeholder="(11) 99999-9999"
+                  />
+                </View>
+              </View>
+
+              {/* CARD 4: Dados Fiscais (NFC-e) */}
+              <View style={styles.companyCard}>
+                <View style={styles.companyCardHeader}>
+                  <View style={[styles.companyIconBox, { backgroundColor: '#FFFBEB' }]}>
+                    <SafeIcon name="document-text" size={18} color="#D97706" fallbackText="📄" />
+                  </View>
+                  <Text style={styles.companyCardTitle}>4. Dados Fiscais (NFC-e)</Text>
+                </View>
+
+                <Text style={styles.companyInputLabel}>Regime Tributário</Text>
+                <View style={styles.companyChipsRow}>
+                  {[
+                    { value: 'simples_nacional', label: 'SIMPLES NACIONAL' },
+                    { value: 'simples_nacional_mei', label: 'MEI' },
+                    { value: 'lucro_presumido', label: 'LUCRO PRESUMIDO' },
+                    { value: 'lucro_real', label: 'LUCRO REAL' },
+                  ].map(({ value: opt, label }) => {
+                    const isSelected = companyData.regimeTributario === opt;
+                    return (
+                      <TouchableOpacity
+                        key={opt}
+                        style={[
+                          styles.companyChipBtn,
+                          isSelected && styles.companyChipBtnSelected,
+                        ]}
+                        onPress={() => setCompanyData({ ...companyData, regimeTributario: opt })}
+                      >
+                        <Text
+                          style={[
+                            styles.companyChipText,
+                            isSelected && styles.companyChipTextSelected,
+                          ]}
+                        >
+                          {label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <View style={[styles.companyGridRow, { marginTop: 14, alignItems: 'center' }]}>
+                  <CompanyField
+                    flex={1.5}
+                    label="CNAE Principal"
+                    value={companyData.cnae}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, cnae: t })}
+                    placeholder="Ex: 5611-2/01"
+                  />
+
+                  <View style={styles.companySwitchCard}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.companySwitchLabel}>Contribuinte ICMS?</Text>
+                      <Text style={styles.companySwitchDesc}>Habilitado para crédito fiscal</Text>
+                    </View>
+                    <Switch
+                      value={companyData.contribuinteIcms !== false}
+                      onValueChange={(v) => setCompanyData({ ...companyData, contribuinteIcms: v })}
+                      trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
+                      thumbColor={companyData.contribuinteIcms !== false ? '#2563EB' : '#F1F5F9'}
+                    />
+                  </View>
+
+                  <View style={styles.companySwitchCard}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.companySwitchLabel}>Ambiente Fiscal (NFC-e)</Text>
+                      <Text
+                        style={[
+                          styles.companySwitchDesc,
+                          {
+                            color:
+                              companyData.ambienteFiscal === 'producao' ? '#16A34A' : '#D97706',
+                            fontWeight: '600',
+                          },
+                        ]}
+                      >
+                        {companyData.ambienteFiscal === 'producao'
+                          ? 'PRODUÇÃO (Oficial)'
+                          : 'HOMOLOGAÇÃO (Testes)'}
+                      </Text>
+                    </View>
+                    <Switch
+                      trackColor={{ false: '#FDE68A', true: '#BBF7D0' }}
+                      thumbColor={companyData.ambienteFiscal === 'producao' ? '#16A34A' : '#D97706'}
+                      value={companyData.ambienteFiscal === 'producao'}
+                      onValueChange={(v) =>
+                        setCompanyData({
+                          ...companyData,
+                          ambienteFiscal: v ? 'producao' : 'homologacao',
+                        })
+                      }
+                    />
+                  </View>
+                </View>
+              </View>
+
+              {/* CARD 5: Emissão e Impressão */}
+              <View style={styles.companyCard}>
+                <View style={styles.companyCardHeader}>
+                  <View style={[styles.companyIconBox, { backgroundColor: '#F1F5F9' }]}>
+                    <SafeIcon name="print" size={18} color="#475569" fallbackText="🖨️" />
+                  </View>
+                  <Text style={styles.companyCardTitle}>5. Emissão e Impressão</Text>
+                </View>
+
+                <View style={styles.companyGridRow}>
+                  <CompanyField
+                    label="Nome Fantasia na Impressão"
+                    value={companyData.nomeImpressao}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, nomeImpressao: t })}
+                    placeholder="Nome que sai no topo do cupom"
+                  />
+                  <CompanyField
+                    label="Mensagem Rodapé NFC-e"
+                    value={companyData.mensagemRodape}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, mensagemRodape: t })}
+                    placeholder="Ex: Obrigado pela preferência! Volte sempre."
+                  />
+                </View>
+
+                <View style={styles.companyGridRow}>
+                  <CompanyField
+                    label="Série NFC-e"
+                    value={String(companyData.serieNfce || '1')}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, serieNfce: t })}
+                    keyboardType="numeric"
+                    placeholder="1"
+                  />
+                  <CompanyField
+                    label="Nº Inicial NFC-e"
+                    value={String(companyData.numeroInicialNfce || '1')}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, numeroInicialNfce: t })}
+                    keyboardType="numeric"
+                    placeholder="1"
+                  />
+                </View>
+              </View>
+
+              {/* CARD 6: Fidelidade & Cashback */}
+              <View style={styles.companyCard}>
+                <View style={styles.companyCardHeader}>
+                  <View style={[styles.companyIconBox, { backgroundColor: '#FDF2F8' }]}>
+                    <SafeIcon name="gift" size={18} color="#DB2777" fallbackText="🎁" />
+                  </View>
+                  <Text style={styles.companyCardTitle}>6. Fidelidade & Cashback</Text>
+                </View>
+
+                <View style={styles.companyGridRow}>
+                  <CompanyField
+                    label="Cashback (%)"
+                    value={String(companyData.cashbackPercent || '5.00')}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, cashbackPercent: t })}
+                    keyboardType="numeric"
+                    placeholder="5.00"
+                  />
+                  <CompanyField
+                    label="Pontos por R$"
+                    value={String(companyData.pointsPerCurrency || '1.00')}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, pointsPerCurrency: t })}
+                    keyboardType="numeric"
+                    placeholder="1.00"
+                  />
+                  <CompanyField
+                    label="Pontos Para Resgate"
+                    value={String(companyData.pontosParaResgate || '0')}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, pontosParaResgate: t })}
+                    keyboardType="numeric"
+                    placeholder="100"
+                  />
+                  <CompanyField
+                    label="Valor Resgate (R$)"
+                    value={String(companyData.valorResgate || '0.00')}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, valorResgate: t })}
+                    keyboardType="numeric"
+                    placeholder="5.00"
+                  />
+                </View>
+              </View>
+
+              {/* CARD 7: Responsável Legal */}
+              <View style={styles.companyCard}>
+                <View style={styles.companyCardHeader}>
+                  <View style={[styles.companyIconBox, { backgroundColor: '#F3E8FF' }]}>
+                    <SafeIcon name="person" size={18} color="#9333EA" fallbackText="👤" />
+                  </View>
+                  <Text style={styles.companyCardTitle}>7. Responsável Legal</Text>
+                </View>
+
+                <View style={styles.companyGridRow}>
+                  <CompanyField
+                    label="Nome Completo"
+                    value={companyData.respNome}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, respNome: t })}
+                    placeholder="Nome do representante legal"
+                  />
+                  <CompanyField
+                    label="CPF"
+                    value={companyData.respCpf}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, respCpf: t })}
+                    placeholder="000.000.000-00"
+                  />
+                  <CompanyField
+                    label="Cargo"
+                    value={companyData.respCargo}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, respCargo: t })}
+                    placeholder="Sócio / Administrador"
+                  />
+                  <CompanyField
+                    label="Email Pessoal"
+                    value={companyData.respEmail}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, respEmail: t })}
+                    keyboardType="email-address"
+                    placeholder="email@pessoal.com"
+                  />
+                </View>
+              </View>
+
+              {/* CARD 8: Cobrança e Manutenção */}
+              <View style={styles.companyCard}>
+                <View style={styles.companyCardHeader}>
+                  <View style={[styles.companyIconBox, { backgroundColor: '#EFF6FF' }]}>
+                    <SafeIcon name="card" size={18} color="#2563EB" fallbackText="💳" />
+                  </View>
+                  <Text style={styles.companyCardTitle}>8. Cobrança e Manutenção do Sistema</Text>
+                </View>
+
+                <View style={styles.companyGridRow}>
+                  <CompanyField
+                    label="Plano Contratado"
+                    value={companyData.plano}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, plano: t })}
+                    placeholder="Ex: Pro Anual"
+                  />
+                  <CompanyField
+                    label="Valor Mensal (R$)"
+                    value={String(companyData.valorMensalidade || '')}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, valorMensalidade: t })}
+                    keyboardType="numeric"
+                    placeholder="Ex: 199.00"
+                  />
+                  <CompanyField
+                    label="Dia de Vencimento"
+                    value={String(companyData.diaVencimento || '')}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, diaVencimento: t })}
+                    keyboardType="numeric"
+                    placeholder="Ex: 10"
+                  />
+                </View>
+
+                <View style={{ marginTop: 6, marginBottom: 10 }}>
+                  <Text style={styles.companyInputLabel}>Forma de Pagamento</Text>
+                  <View style={styles.companyChipsRow}>
+                    {['pix', 'boleto', 'cartao'].map((opt) => {
+                      const isSelected = companyData.formaCobranca === opt;
+                      return (
+                        <TouchableOpacity
+                          key={opt}
+                          style={[
+                            styles.companyChipBtn,
+                            isSelected && styles.companyChipBtnSelected,
+                          ]}
+                          onPress={() => setCompanyData({ ...companyData, formaCobranca: opt })}
+                        >
+                          <Text
+                            style={[
+                              styles.companyChipText,
+                              isSelected && styles.companyChipTextSelected,
+                            ]}
+                          >
+                            {opt.toUpperCase()}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.companyGridRow}>
+                  <CompanyField
+                    flex={1.5}
+                    label="Email para Cobrança"
+                    value={companyData.emailCobranca}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, emailCobranca: t })}
+                    keyboardType="email-address"
+                    placeholder="financeiro@empresa.com"
+                  />
+                  <CompanyField
+                    label="Data Início Cobrança"
+                    value={
+                      companyData.dataInicioCobranca
+                        ? new Date(companyData.dataInicioCobranca).toLocaleDateString('pt-BR')
+                        : ''
+                    }
+                    onChangeText={() => {}}
+                    placeholder="DD/MM/AAAA"
+                    editable={false}
+                  />
+                </View>
+              </View>
+
+              {/* CARD 9: Dados Bancários */}
+              <View style={styles.companyCard}>
+                <View style={styles.companyCardHeader}>
+                  <View style={[styles.companyIconBox, { backgroundColor: '#ECFDF5' }]}>
+                    <SafeIcon name="cash" size={18} color="#059669" fallbackText="🏦" />
+                  </View>
+                  <Text style={styles.companyCardTitle}>9. Dados Bancários</Text>
+                </View>
+
+                <View style={styles.companyGridRow}>
+                  <CompanyField
+                    flex={1.5}
+                    label="Banco"
+                    value={companyData.banco}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, banco: t })}
+                    placeholder="Ex: Banco do Brasil / Itaú / Nubank"
+                  />
+                  <CompanyField
+                    label="Agência"
+                    value={companyData.agencia}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, agencia: t })}
+                    placeholder="0001"
+                  />
+                  <CompanyField
+                    label="Conta"
+                    value={companyData.conta}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, conta: t })}
+                    placeholder="12345-6"
+                  />
+                  <CompanyField
+                    flex={1.5}
+                    label="Chave PIX"
+                    value={companyData.chavePix}
+                    onChangeText={(t: string) => setCompanyData({ ...companyData, chavePix: t })}
+                    placeholder="CNPJ, E-mail ou Telefone"
+                  />
+                </View>
+              </View>
+
+              {/* CARD 10: Controle Interno */}
+              <View style={styles.companyCard}>
+                <View style={styles.companyCardHeader}>
+                  <View style={[styles.companyIconBox, { backgroundColor: '#F1F5F9' }]}>
+                    <SafeIcon name="shield-checkmark" size={18} color="#64748B" fallbackText="⚙️" />
+                  </View>
+                  <Text style={styles.companyCardTitle}>10. Controle Interno</Text>
+                </View>
+
+                <View style={[styles.infoRow, { marginBottom: 12, backgroundColor: '#F8FAFC', padding: 10, borderRadius: 8 }]}>
+                  <SafeIcon name="calendar" size={18} color="#64748B" fallbackText="📅" />
+                  <Text style={{ marginLeft: 8, fontSize: 13, color: '#475569' }}>
+                    Cadastro no Sistema: {companyData.dataCadastro ? new Date(companyData.dataCadastro).toLocaleDateString('pt-BR') : 'Hoje'}
+                  </Text>
+                </View>
+
+                <CompanyField
+                  label="Observações Internas"
+                  value={companyData.observacoes}
+                  onChangeText={(t: string) => setCompanyData({ ...companyData, observacoes: t })}
+                  multiline
+                  numberOfLines={3}
+                  placeholder="Anotações internas sobre o estabelecimento ou contrato..."
+                />
+              </View>
+
+              {/* Botão Salvar Rodapé */}
+              <View style={{ alignItems: 'flex-end', marginTop: 8, marginBottom: 40 }}>
+                <TouchableOpacity
+                  onPress={handleSaveCompany}
+                  disabled={loadingCompany}
+                  style={[styles.companySaveBtn, { paddingHorizontal: 24, paddingVertical: 12 }, loadingCompany && { opacity: 0.7 }]}
+                  activeOpacity={0.8}
+                >
+                  {loadingCompany ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <SafeIcon name="checkmark-circle" size={18} color="#FFFFFF" fallbackText="✓" />
+                      <Text style={[styles.companySaveBtnText, { fontSize: 14 }]}>Salvar Dados da Empresa</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
+
             </View>
-            <SimpleInput label="CNAE Principal" value={companyData.cnae} onChangeText={(t: string) => setCompanyData({...companyData, cnae: t})} />
-            <View style={styles.switchRow}>
-                <Text style={styles.inputLabel}>Contribuinte ICMS?</Text>
-                <Switch value={companyData.contribuinteIcms !== false} onValueChange={(v) => setCompanyData({...companyData, contribuinteIcms: v})} />
-            </View>
-            <View style={styles.switchRow}>
-                <Text style={styles.inputLabel}>Ambiente de Produção? (NFC-e)</Text>
-                <Switch trackColor={{false: '#FF9800', true: '#4CAF50'}} value={companyData.ambienteFiscal === 'producao'} onValueChange={(v) => setCompanyData({...companyData, ambienteFiscal: v ? 'producao' : 'homologacao'})} />
-            </View>
-            <Text style={{fontSize: 12, color: '#666', marginBottom: 10, textAlign: 'right'}}>{companyData.ambienteFiscal === 'producao' ? 'PRODUÇÃO (Válido)' : 'HOMOLOGAÇÃO (Teste)'}</Text>
-
-
-            <Text style={styles.sectionHeader}>5. Emissão e Impressão</Text>
-            <SimpleInput label="Nome Fantasia na Impressão" value={companyData.nomeImpressao} onChangeText={(t: string) => setCompanyData({...companyData, nomeImpressao: t})} />
-            <SimpleInput label="Mensagem Rodapé NFC-e" value={companyData.mensagemRodape} onChangeText={(t: string) => setCompanyData({...companyData, mensagemRodape: t})} />
-            <View style={{flexDirection: 'row', gap: 10}}>
-                <View style={{flex: 1}}><SimpleInput label="Série NFC-e" value={String(companyData.serieNfce || '1')} onChangeText={(t: string) => setCompanyData({...companyData, serieNfce: t})} keyboardType="numeric" /></View>
-                <View style={{flex: 1}}><SimpleInput label="Nº Inicial" value={String(companyData.numeroInicialNfce || '1')} onChangeText={(t: string) => setCompanyData({...companyData, numeroInicialNfce: t})} keyboardType="numeric" /></View>
-            </View>
-
-            <Text style={styles.sectionHeader}>6. Configuração Fidelidade</Text>
-            <View style={{flexDirection: 'row', gap: 10}}>
-                <View style={{flex: 1}}><SimpleInput label="Cashback (%)" value={String(companyData.cashbackPercent || '5.00')} onChangeText={(t: string) => setCompanyData({...companyData, cashbackPercent: t})} keyboardType="numeric" placeholder="5.00" /></View>
-                <View style={{flex: 1}}><SimpleInput label="Pontos por R$" value={String(companyData.pointsPerCurrency || '1.00')} onChangeText={(t: string) => setCompanyData({...companyData, pointsPerCurrency: t})} keyboardType="numeric" placeholder="1.00" /></View>
-            </View>
-            <View style={{flexDirection: 'row', gap: 10, marginTop: 10}}>
-                <View style={{flex: 1}}><SimpleInput label="Pontos Para Resgate" value={String(companyData.pontosParaResgate || '0')} onChangeText={(t: string) => setCompanyData({...companyData, pontosParaResgate: t})} keyboardType="numeric" placeholder="100" /></View>
-                <View style={{flex: 1}}><SimpleInput label="Valor Resgate (R$)" value={String(companyData.valorResgate || '0.00')} onChangeText={(t: string) => setCompanyData({...companyData, valorResgate: t})} keyboardType="numeric" placeholder="5.00" /></View>
-            </View>
-
-            <Text style={styles.sectionHeader}>7. Responsável Legal</Text>
-            <SimpleInput label="Nome Completo" value={companyData.respNome} onChangeText={(t: string) => setCompanyData({...companyData, respNome: t})} />
-            <SimpleInput label="CPF" value={companyData.respCpf} onChangeText={(t: string) => setCompanyData({...companyData, respCpf: t})} />
-            <SimpleInput label="Cargo" value={companyData.respCargo} onChangeText={(t: string) => setCompanyData({...companyData, respCargo: t})} />
-            <SimpleInput label="Email Pessoal" value={companyData.respEmail} onChangeText={(t: string) => setCompanyData({...companyData, respEmail: t})} />
-
-            <Text style={styles.sectionHeader}>8. Cobrança e Manutenção</Text>
-            <SimpleInput label="Plano Contratado" value={companyData.plano} onChangeText={(t: string) => setCompanyData({...companyData, plano: t})} />
-            <View style={{flexDirection: 'row', gap: 10}}>
-                <View style={{flex: 1}}><SimpleInput label="Valor Mensal" value={String(companyData.valorMensalidade || '')} onChangeText={(t: string) => setCompanyData({...companyData, valorMensalidade: t})} keyboardType="numeric" /></View>
-                <View style={{flex: 1}}><SimpleInput label="Dia Vencimento" value={String(companyData.diaVencimento || '')} onChangeText={(t: string) => setCompanyData({...companyData, diaVencimento: t})} keyboardType="numeric" /></View>
-            </View>
-            <SimpleInput label="Data Início Cobrança" value={companyData.dataInicioCobranca ? new Date(companyData.dataInicioCobranca).toLocaleDateString('pt-BR') : ''} onChangeText={() => {}} placeholder="DD/MM/AAAA" editable={false} />
-            <Text style={styles.inputLabel}>Forma de Pagamento</Text>
-             <View style={styles.radioGroup}>
-                {['pix', 'boleto', 'cartao'].map(opt => (
-                    <TouchableOpacity key={opt} style={[styles.radioBtn, companyData.formaCobranca === opt && styles.radioBtnSelected]} onPress={() => setCompanyData({...companyData, formaCobranca: opt})}>
-                        <Text style={[styles.radioText, companyData.formaCobranca === opt && styles.radioTextSelected]}>{opt.toUpperCase()}</Text>
-                    </TouchableOpacity>
-                ))}
-            </View>
-            <SimpleInput label="Email para Cobrança" value={companyData.emailCobranca} onChangeText={(t: string) => setCompanyData({...companyData, emailCobranca: t})} keyboardType="email-address" />
-
-            <Text style={styles.sectionHeader}>9. Dados Bancários</Text>
-            <SimpleInput label="Banco" value={companyData.banco} onChangeText={(t: string) => setCompanyData({...companyData, banco: t})} />
-            <View style={{flexDirection: 'row', gap: 10}}>
-                <View style={{flex: 1}}><SimpleInput label="Agência" value={companyData.agencia} onChangeText={(t: string) => setCompanyData({...companyData, agencia: t})} /></View>
-                <View style={{flex: 1}}><SimpleInput label="Conta" value={companyData.conta} onChangeText={(t: string) => setCompanyData({...companyData, conta: t})} /></View>
-            </View>
-            <SimpleInput label="Chave PIX" value={companyData.chavePix} onChangeText={(t: string) => setCompanyData({...companyData, chavePix: t})} />
-
-            <Text style={styles.sectionHeader}>9. Controle (Interno)</Text>
-             <View style={styles.infoRow}>
-               <SafeIcon name="calendar" size={20} color="#666" fallbackText="📅" />
-               <Text style={{marginLeft: 10}}>Cadastro: {companyData.dataCadastro ? new Date(companyData.dataCadastro).toLocaleDateString('pt-BR') : 'Hoje'}</Text>
-             </View>
-             <SimpleInput label="Observações Internas" value={companyData.observacoes} onChangeText={(t: string) => setCompanyData({...companyData, observacoes: t})} multiline numberOfLines={3} style={[styles.inputField, {height: 80}]} />
-
-             <View style={{height: 100}} /> 
           </ScrollView>
         </View>
       </Modal>
@@ -2869,7 +3347,191 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontWeight: 'bold',
   },
+  companyModalContainer: {
+    flex: 1,
+    backgroundColor: '#F8FAFC',
+  },
+  companyModalHeader: {
+    backgroundColor: '#1E293B',
+    paddingTop: Platform.OS === 'web' ? 14 : 46,
+    paddingBottom: 14,
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#334155',
+  },
+  companyHeaderInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    maxWidth: 960,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  companyHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  companyBackBtn: {
+    padding: 6,
+    borderRadius: 8,
+    backgroundColor: '#334155',
+  },
+  companyHeaderTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  companyHeaderSubtitle: {
+    fontSize: 12,
+    color: '#94A3B8',
+    marginTop: 1,
+  },
+  companySaveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#2563EB',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  companySaveBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  companyScrollContent: {
+    alignItems: 'center',
+    paddingVertical: 16,
+    paddingHorizontal: 12,
+  },
+  companyFormWrapper: {
+    maxWidth: 960,
+    width: '100%',
+  },
+  companyCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 18,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  companyCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 14,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  companyIconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  companyCardTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  companyGridRow: {
+    flexDirection: 'row',
+    gap: 12,
+    flexWrap: 'wrap',
+  },
+  companyInputLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#334155',
+    marginBottom: 5,
+  },
+  companyInputField: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 13.5,
+    color: '#0F172A',
+  },
+  companyChipsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  companyChipBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#F8FAFC',
+  },
+  companyChipBtnSelected: {
+    borderColor: '#93C5FD',
+    backgroundColor: '#EFF6FF',
+  },
+  companyChipText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#64748B',
+  },
+  companyChipTextSelected: {
+    color: '#1D4ED8',
+    fontWeight: '700',
+  },
+  companySwitchCard: {
+    flex: 1,
+    minWidth: 200,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 8,
+    padding: 10,
+    marginBottom: 10,
+  },
+  companySwitchLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#1E293B',
+  },
+  companySwitchDesc: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+  },
 });
+
+const CompanyField = ({ label, value, onChangeText, error, style, flex = 1, placeholder, ...props }: any) => (
+  <View style={[{ flex, minWidth: 160, marginBottom: 10 }, style]}>
+    <Text style={styles.companyInputLabel}>{label}</Text>
+    <TextInput
+      style={[
+        styles.companyInputField,
+        error && { borderColor: '#EF4444', borderWidth: 1.5, backgroundColor: '#FEF2F2' },
+      ]}
+      value={value || ''}
+      onChangeText={onChangeText}
+      placeholder={placeholder}
+      placeholderTextColor="#94A3B8"
+      {...props}
+    />
+  </View>
+);
 
 // Componente auxiliar simples para Input
 const SimpleInput = ({ label, value, onChangeText, error, style, ...props }: any) => (

@@ -273,6 +273,8 @@ export default function TabLayout() {
         name="admin-smtp-config"
         options={{
           href: null,
+          title: 'Configurações de E-mail',
+          headerTitle: 'Configurações de E-mail (SMTP)',
         }}
       />
     </Tabs>

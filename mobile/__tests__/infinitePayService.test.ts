@@ -61,7 +61,7 @@ describe('getInfinitePayTapUrl', () => {
     expect(urlClamped).toContain('installments=12');
   });
 
-  test('mantem fluxo Android inalterado', () => {
+  test('gera URL correta com o esquema oficial infinitepaydash://infinitetap-app no Android nativo', () => {
     (Platform as any).OS = 'android';
     const originalNavigator = (global as any).navigator;
     Object.defineProperty(global, 'navigator', {
@@ -71,9 +71,33 @@ describe('getInfinitePayTapUrl', () => {
 
     const url = getInfinitePayTapUrl(50, 'credit', 'ped-5', 4);
 
-    expect(url).toContain('infinitepay://pay?');
+    expect(url).toContain('infinitepaydash://infinitetap-app?');
     expect(url).toContain('amount=5000');
     expect(url).toContain('payment_method=credit');
+    expect(url).toContain('installments=4');
+    expect(url).toContain('order_id=ped-5');
+
+    Object.defineProperty(global, 'navigator', {
+      value: originalNavigator,
+      configurable: true,
+    });
+  });
+
+  test('gera URL de intent no navegador Android (Chrome) para evitar tela branca', () => {
+    (Platform as any).OS = 'web';
+    const originalNavigator = (global as any).navigator;
+    Object.defineProperty(global, 'navigator', {
+      value: { userAgent: 'Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 Chrome/120.0 Mobile' },
+      configurable: true,
+    });
+
+    const url = getInfinitePayTapUrl(100, 'debit', 'ped-web');
+
+    expect(url).toContain('intent://infinitetap-app?');
+    expect(url).toContain('scheme=infinitepaydash');
+    expect(url).toContain('package=io.cloudwalk.infinitepaydash');
+    expect(url).toContain('amount=10000');
+    expect(url).toContain('payment_method=debit');
 
     Object.defineProperty(global, 'navigator', {
       value: originalNavigator,

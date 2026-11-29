@@ -12,6 +12,7 @@ export interface InfinitePayPaymentParams {
   method: 'credit' | 'debit';
   orderId: string;
   returnScheme?: string;
+  installments?: number | null;
 }
 
 export interface InfinitePayReturnData {
@@ -134,13 +135,13 @@ function showInfinitePayAlert(title: string, message: string): void {
   Alert.alert(title, message, [{ text: 'OK' }]);
 }
 
-export const INFINITEPAY_IOS_SCHEME = 'infinitepaydash://infinitetap-app';
+export const INFINITEPAY_TAP_SCHEME = 'infinitepaydash://infinitetap-app';
+export const INFINITEPAY_IOS_SCHEME = INFINITEPAY_TAP_SCHEME;
 
 /**
  * Retorna o link oficial para acionar o InfiniteTap (aproximação):
- * - No iOS / iPhone: Esquema nativo de pagamento do app InfinitePay (infinitepaydash://infinitetap-app)
- *   Envia valor, método, parcelas (opcional no crédito), order_id e result_url.
- * - No Android: Deep Link customizado (infinitepay://pay)
+ * - Tanto no Android quanto no iOS: Esquema nativo oficial do app InfinitePay (infinitepaydash://infinitetap-app)
+ *   Envia valor em centavos, método, parcelas (opcional no crédito), order_id e result_url.
  */
 export function getInfinitePayTapUrl(
   amount: number,
@@ -155,33 +156,37 @@ export function getInfinitePayTapUrl(
       : 'mobile://infinitepay-callback';
   const encodedReturn = encodeURIComponent(returnUrl);
 
-  if (isAppleDevice()) {
-    // Contrato OFICIAL do InfiniteTap (https://www.infinitepay.io/checkout-tap):
-    // infinitepaydash://infinitetap-app?amount=100&payment_method=credit&installments=1&order_id=...
-    //   &result_url=...&app_client_referrer=...&af_force_deeplink=true
-    // amount = inteiro em centavos (mínimo 100 = R$ 1,00)
-    const queryParams = [
-      `amount=${amountInCents}`,
-      `payment_method=${method}`,
-    ];
+  // Contrato OFICIAL do InfiniteTap (https://www.infinitepay.io/checkout-tap):
+  // infinitepaydash://infinitetap-app?amount=100&payment_method=credit&installments=1&order_id=...
+  //   &result_url=...&app_client_referrer=...&af_force_deeplink=true
+  // amount = inteiro em centavos (mínimo 100 = R$ 1,00)
+  const queryParams = [
+    `amount=${amountInCents}`,
+    `payment_method=${method}`,
+  ];
 
-    if (method === 'debit') {
-      queryParams.push('installments=1');
-    } else if (typeof installments === 'number' && Number.isFinite(installments) && installments >= 1) {
-      queryParams.push(`installments=${Math.min(12, Math.floor(installments))}`);
-    }
-
-    queryParams.push(
-      `order_id=${encodeURIComponent(orderId)}`,
-      `result_url=${encodedReturn}`,
-      `app_client_referrer=AppBarCash`,
-      `af_force_deeplink=true`
-    );
-
-    return `${INFINITEPAY_IOS_SCHEME}?${queryParams.join('&')}`;
+  if (method === 'debit') {
+    queryParams.push('installments=1');
+  } else if (typeof installments === 'number' && Number.isFinite(installments) && installments >= 1) {
+    queryParams.push(`installments=${Math.min(12, Math.floor(installments))}`);
   }
 
-  return `infinitepay://pay?amount=${amountInCents}&payment_method=${method}&order_id=${encodeURIComponent(orderId)}&return_url=${encodedReturn}`;
+  queryParams.push(
+    `order_id=${encodeURIComponent(orderId)}`,
+    `result_url=${encodedReturn}`,
+    `app_client_referrer=AppBarCash`,
+    `af_force_deeplink=true`
+  );
+
+  const queryString = queryParams.join('&');
+
+  // No navegador Google Chrome do Android, esquemas customizados sem Intent URL podem resultar em tela branca ou bloqueio.
+  // Usamos a sintaxe oficial de Intent do Chrome Android para acionar o app oficial diretamente:
+  if (Platform.OS === 'web' && isAndroidDevice()) {
+    return `intent://infinitetap-app?${queryString}#Intent;scheme=infinitepaydash;package=io.cloudwalk.infinitepaydash;end`;
+  }
+
+  return `${INFINITEPAY_TAP_SCHEME}?${queryString}`;
 }
 
 /**
@@ -266,6 +271,7 @@ export async function openInfinitePayTap({
   method,
   orderId,
   returnScheme = 'mobile://infinitepay-callback',
+  installments,
 }: InfinitePayPaymentParams): Promise<{ launched: boolean; reason?: string; message?: string }> {
   const amountInCents = Math.round(amount * 100);
 
@@ -346,12 +352,24 @@ export async function openInfinitePayTap({
     }
   }
 
-  // ─── FLUXO ANDROID (InfiniteTap / NFC direto) ───
-  const encodedReturn = encodeURIComponent(returnScheme);
-  const deepLinkUrl = `infinitepay://pay?amount=${amountInCents}&payment_method=${method}&order_id=${encodeURIComponent(orderId)}&return_url=${encodedReturn}`;
+  // ─── FLUXO ANDROID (InfiniteTap / NFC direto via infinitepaydash://infinitetap-app) ───
+  const deepLinkUrl = getInfinitePayTapUrl(amount, method, orderId, installments);
+  const fallbackUrl = `infinitepay://infinitetap?amount=${amountInCents}&payment_method=${method}&order_id=${encodeURIComponent(orderId)}`;
 
   try {
-    const canOpen = await Linking.canOpenURL(deepLinkUrl);
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      // No navegador (Web/PWA tanto no Android quanto no iPhone/Desktop), redireciona diretamente na mesma página
+      // para acionar o app sem abrir abas em branco (about:blank) causadas pelo window.open do react-native-web
+      window.location.href = deepLinkUrl;
+      return { launched: true };
+    }
+
+    let canOpen = false;
+    try {
+      canOpen = await Linking.canOpenURL(deepLinkUrl);
+    } catch {
+      canOpen = false;
+    }
 
     if (canOpen) {
       await Linking.openURL(deepLinkUrl);
@@ -363,7 +381,12 @@ export async function openInfinitePayTap({
         await Linking.openURL(deepLinkUrl);
         return { launched: true };
       } catch {
-        // App não instalado
+        try {
+          await Linking.openURL(fallbackUrl);
+          return { launched: true };
+        } catch {
+          // App não instalado
+        }
       }
     }
 

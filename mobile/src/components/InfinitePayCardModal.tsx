@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Alert,
   ScrollView,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -16,6 +17,7 @@ import {
   listenForInfinitePayReturn,
   InfinitePayReturnData,
   shouldUseInfinitePayWebFlow,
+  isAppleDevice,
 } from '../services/infinitePayService';
 
 interface InfinitePayCardModalProps {
@@ -83,28 +85,51 @@ export default function InfinitePayCardModal({
     };
   }, [visible, onPaymentSuccess]);
 
+  const askOpenConfirmation = (methodLabel: string, onConfirm: () => void) => {
+    const formatted = Number(amount || 0).toFixed(2).replace('.', ',');
+    const title = 'Abrir InfinitePay';
+    const message = `Deseja abrir o aplicativo da InfinitePay para realizar a cobrança de R$ ${formatted} no ${methodLabel} por aproximação?`;
+
+    // No iOS o Safari já exibe nativamente a pergunta "Deseja abrir no app InfinitePay?".
+    // No Android ou Web Desktop, exibimos a confirmação antes para evitar abertura indesejada e garantir foco do usuário.
+    if (isAppleDevice()) {
+      onConfirm();
+      return;
+    }
+
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.confirm === 'function') {
+      const ok = window.confirm(`${title}\n\n${message}`);
+      if (ok) {
+        onConfirm();
+      } else {
+        setWaitingReturn(false);
+      }
+      return;
+    }
+
+    Alert.alert(title, message, [
+      {
+        text: 'Cancelar',
+        style: 'cancel',
+        onPress: () => setWaitingReturn(false),
+      },
+      {
+        text: 'Abrir App',
+        onPress: onConfirm,
+      },
+    ]);
+  };
+
   // Dispara o pagamento no Débito (direto para aproximação 1x)
   const handleSelectDebit = () => {
     setErrorMessage(null);
     setSelectedMethod('debit');
     setSelectedInstallments(1);
     setChoosingInstallments(false);
-    setWaitingReturn(true);
 
-    if (shouldUseInfinitePayWebFlow()) {
+    askOpenConfirmation('Débito', () => {
+      setWaitingReturn(true);
       openInfinitePayAppForTap(amount, 'debit', orderId, 1);
-      return;
-    }
-
-    openInfinitePayTap({
-      amount,
-      method: 'debit',
-      orderId,
-    }).then((result) => {
-      if (!result.launched) {
-        setWaitingReturn(false);
-        setErrorMessage(result.message || result.reason || 'Não foi possível iniciar o pagamento.');
-      }
     });
   };
 
@@ -120,22 +145,11 @@ export default function InfinitePayCardModal({
     setErrorMessage(null);
     setSelectedInstallments(installments);
     setChoosingInstallments(false);
-    setWaitingReturn(true);
 
-    if (shouldUseInfinitePayWebFlow()) {
+    const methodLabel = installments === 1 ? 'Crédito (1x À vista)' : `Crédito (${installments}x)`;
+    askOpenConfirmation(methodLabel, () => {
+      setWaitingReturn(true);
       openInfinitePayAppForTap(amount, 'credit', orderId, installments);
-      return;
-    }
-
-    openInfinitePayTap({
-      amount,
-      method: 'credit',
-      orderId,
-    }).then((result) => {
-      if (!result.launched) {
-        setWaitingReturn(false);
-        setErrorMessage(result.message || result.reason || 'Não foi possível iniciar o pagamento.');
-      }
     });
   };
 
@@ -314,18 +328,25 @@ export default function InfinitePayCardModal({
                   : `Cobrança de R$ ${Number(amount || 0).toFixed(2).replace('.', ',')} no Débito enviada ao app. Aproxime o cartão na InfinitePay para concluir.`}
               </Text>
 
-              {shouldUseInfinitePayWebFlow() ? (
-                <TouchableOpacity
-                  style={[styles.confirmFallbackButton, { backgroundColor: '#1565C0', marginBottom: 10 }]}
-                  onPress={() =>
-                    openInfinitePayAppForTap(amount, selectedMethod, orderId, selectedInstallments)
+              <TouchableOpacity
+                style={[styles.confirmFallbackButton, { backgroundColor: '#1565C0', marginBottom: 10 }]}
+                onPress={() => {
+                  if (shouldUseInfinitePayWebFlow()) {
+                    openInfinitePayAppForTap(amount, selectedMethod, orderId, selectedInstallments);
+                  } else {
+                    openInfinitePayTap({
+                      amount,
+                      method: selectedMethod,
+                      orderId,
+                      installments: selectedInstallments,
+                    });
                   }
-                  activeOpacity={0.8}
-                >
-                  <Ionicons name="open-outline" size={18} color="#fff" />
-                  <Text style={styles.confirmFallbackText}>Reabrir App da InfinitePay</Text>
-                </TouchableOpacity>
-              ) : null}
+                }}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="open-outline" size={18} color="#fff" />
+                <Text style={styles.confirmFallbackText}>Reabrir App da InfinitePay</Text>
+              </TouchableOpacity>
 
               {/* Confirmação manual caso o callback demore ou não retorne */}
               <TouchableOpacity
